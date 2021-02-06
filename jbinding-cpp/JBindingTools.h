@@ -8,6 +8,8 @@
 #ifndef JBINDINGTOOLS_H_
 #define JBINDINGTOOLS_H_
 
+#include <cstring>
+
 #include "Debug.h"
 #include "BaseSystem.h"
 #include "JObjectList.h"
@@ -65,7 +67,15 @@ class JBindingSession {
 
 public:
     static jmethodID _classLoaderID;
-    static std::map<const char*, jobject> _classLoaderObjects;
+
+    struct cmp_str
+    {
+       bool operator()(char const *a, char const *b) const
+       {
+          return std::strcmp(a, b) < 0;
+       }
+    };
+    static std::map<const char*, jobject, cmp_str> _classLoaderObjects;
 
 #ifdef USE_MY_ASSERTS
 public:

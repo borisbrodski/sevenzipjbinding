@@ -4,7 +4,7 @@
  *  Created on: Jan 31, 2010
  *      Author: boris
  */
-
+#include <algorithm>
 #include "SevenZipJBinding.h"
 
 #include "JBindingTools.h"
@@ -28,14 +28,23 @@ static struct {
                               {0, NULL}, };
 
 jmethodID JBindingSession::_classLoaderID;
-std::map<const char*, jobject> JBindingSession::_classLoaderObjects;
+std::map<const char*, jobject, JBindingSession::cmp_str> JBindingSession::_classLoaderObjects;
 
 static jobject addClassLoaderObject(JNIEnv* env, const char* name) {
+    TRACE("Adding classload object '" << name << "'")
     jclass clazz = env->FindClass(name);
     jclass objectClass = env->GetObjectClass(clazz);
     jmethodID classLoaderID = env->GetMethodID(objectClass, "getClassLoader", "()Ljava/lang/ClassLoader;");
     env->DeleteLocalRef(objectClass);
     jobject classLoaderObject = env->CallObjectMethod(clazz, classLoaderID);
+    TRACE("Classloader " << env << classLoaderObject)
+
+
+    /* jstring string = env->NewStringUTF(name); */
+    /* /1* jstring string = env->NewStringUTF("net.sf.sevenzipjbinding.PropertyInfo"); *1/ */
+    /* jobject foundclazz = env->CallObjectMethod(classLoaderObject, JBindingSession::_classLoaderID, string); */
+    /* TRACE("!! " << foundclazz) */
+
     env->DeleteLocalRef(clazz);
     jobject classObject = env->NewGlobalRef(classLoaderObject);
     env->DeleteLocalRef(classLoaderObject);
@@ -44,7 +53,15 @@ static jobject addClassLoaderObject(JNIEnv* env, const char* name) {
 
 // TODO Move to better place
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *pjvm, void *reserved) {
+    TRACE("Init 1")
+    TRACE("Init")
+    TRACE("Init")
+    TRACE("Init")
+
     JNIEnv* env = nullptr;
+
+    TRACE("ENV: " << pjvm->GetEnv((void**)&env, JNI_VERSION_1_6) << " ? " << JNI_OK)
+
     if (pjvm->GetEnv((void**)&env, JNI_VERSION_1_6) == JNI_OK) {
         jclass classLoaderClass = env->FindClass("java/lang/ClassLoader");
         JBindingSession::_classLoaderID = env->GetMethodID(classLoaderClass, "findClass", "(Ljava/lang/String;)Ljava/lang/Class;");
@@ -97,6 +114,15 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *pjvm, void *reserved) {
         JBindingSession::_classLoaderObjects.insert(std::make_pair(JAVA_THROWABLE, addClassLoaderObject(env, JAVA_THROWABLE)));
         JBindingSession::_classLoaderObjects.insert(std::make_pair(JAVA_DATE, addClassLoaderObject(env, JAVA_DATE)));
 
+        TRACE("1 ========> " << (
+            JBindingSession::_classLoaderObjects.find(CRYPTOGETTEXTPASSWORD_CLASS) == JBindingSession::_classLoaderObjects.end()
+        ));
+
+        TRACE("2 ========> " << (
+            JBindingSession::_classLoaderObjects.find(SEVEN_ZIP_PACKAGE"/ICryptoGetTextPassword")== JBindingSession::_classLoaderObjects.end()
+        ));
+
+
 #ifdef NATIVE_JUNIT_TEST_SUPPORT
         JBindingSession::_classLoaderObjects.insert(std::make_pair("net/sf/sevenzipjbinding/junit/jbindingtools/Callback1", addClassLoaderObject(env, "net/sf/sevenzipjbinding/junit/jbindingtools/Callback1")));
         JBindingSession::_classLoaderObjects.insert(std::make_pair("net/sf/sevenzipjbinding/junit/jbindingtools/JBindingTest", addClassLoaderObject(env, "net/sf/sevenzipjbinding/junit/jbindingtools/JBindingTest")));
@@ -110,13 +136,47 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *pjvm, void *reserved) {
     }
     return JNI_VERSION_1_6;
 }
+#include <stdio.h>
 
 jclass findClass(JNIEnv* env, const char* name) {
+    TRACE("findClass: '" << name << "'")
+    TRACE("findClass: '" << CRYPTOGETTEXTPASSWORD_CLASS << "'")
+        TRACE("1 ========> " << (
+            JBindingSession::_classLoaderObjects.find(CRYPTOGETTEXTPASSWORD_CLASS) == JBindingSession::_classLoaderObjects.end()
+        ));
+        TRACE("3 ========> " << (
+            JBindingSession::_classLoaderObjects.find(name) == JBindingSession::_classLoaderObjects.end()
+        ));
+
+    jobject o = JBindingSession::_classLoaderObjects.at(name);
+    /* jclass c1 = env->FindClass(name); */
+    /* TRACE("c1 " << c1) */
+    /* jobject o2 = env->GetObjectClass(c1); */
+    /* TRACE("o2 " << o2) */
+
+    /* jmethodID classLoaderID = env->GetMethodID((jclass)o2, "getClassLoader", "()Ljava/lang/ClassLoader;"); */
+    /* jobject classLoaderObject = env->CallObjectMethod(c1, classLoaderID); */
+
+    /* o = classLoaderObject; */
+    TRACE("FOUND: " << o)
+    TRACE("FOUND: " << env << o)
     if (env->ExceptionCheck()) {
         env->ExceptionClear();
     }
-    jstring string = env->NewStringUTF(name);
-    jclass clazz = static_cast<jclass>(env->CallObjectMethod(JBindingSession::_classLoaderObjects.at(name), JBindingSession::_classLoaderID, string));
+    std::string javaStyleClassName = name;
+    std::replace(javaStyleClassName.begin(), javaStyleClassName.end(), '/', '.');
+    TRACE("Looking for " << javaStyleClassName)
+    /* jstring string = env->NewStringUTF(javaStyleClassName.c_str()); */
+    /* jstring string = env->NewStringUTF("java.lang.ClassNotFoundException"); */
+    jstring string = env->NewStringUTF(javaStyleClassName.c_str());
+    TRACE("Looking for " << env << string)
+    TRACE("Classloader " << env << o)
+    jclass oclass = env->GetObjectClass(o);
+    TRACE("ObjectClass " << oclass)
+    jmethodID findClassID = env->GetMethodID(oclass, "findClass", "(Ljava/lang/String;)Ljava/lang/Class;");
+    TRACE("Method found: " << findClassID)
+    jclass clazz = static_cast<jclass>(env->CallObjectMethod(o, findClassID, string));
+    TRACE("Class found: " << env << clazz)
     env->DeleteLocalRef(string);
     return clazz;
 }

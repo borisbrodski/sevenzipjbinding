@@ -6,7 +6,7 @@
 //#define TRACE_ON
 //#define TRACE_OBJECTS_ON
 
-//#define TRACE_ON
+#define TRACE_ON
 //#define TRACE_THREADS_ON
 //#define TRACE_THREAD_LOG_FILENAME "sevenzipjbinding-thread-%i.log"
 
@@ -108,7 +108,9 @@ inline std::ostream & operator<<(JOut jout, jstring str) {
 }
 inline std::ostream & operator<<(JOut jout, jobject object) {
     if (jout._env->ExceptionCheck()) {
-        return jout._stream << "<exception>";
+        jobject exception = jout._env->ExceptionOccurred();
+        jout._env->ExceptionClear();
+        return jout._stream << "<exception> - " << jout._env << exception;
     }
     if (!object) {
         return jout._stream << "<null>";
@@ -128,7 +130,8 @@ inline std::ostream & operator<<(JOut jout, jobject object) {
 }
 inline std::ostream & operator<<(JOut jout, jclass clazz) {
     if (jout._env->ExceptionCheck()) {
-        return jout._stream << "<exception>";
+        jobject exception = jout._env->ExceptionOccurred();
+        return jout._stream << "<exception>" << jout._env << exception;
     }
     if (!clazz) {
         return jout._stream << "<null>";
