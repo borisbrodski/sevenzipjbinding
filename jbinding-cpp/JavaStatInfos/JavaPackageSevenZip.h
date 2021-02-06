@@ -216,4 +216,13 @@ JT_BEGIN_CLASS(SEVEN_ZIP_PACKAGE, ArchiveFormat)
 	JT_FIELD(String, methodName)
 JT_END_CLASS
 
+JT_BEGIN_CLASS("net/sf/sevenzipjbinding", SevenZipException)
+    JT_CLASS_VIRTUAL_METHOD_OBJECT("Ljava/lang/Throwable;", initCause, JT_THROWABLE(cause,_))
+    JT_CLASS_CONSTRUCTOR(JT_STRING(message, _))
+    JT_CLASS_FINAL_METHOD(Void, setCauseLastThrown, JT_THROWABLE(causeLastThrown,_))
+    JT_CLASS_FINAL_METHOD(Void, setCauseFirstPotentialThrown, JT_THROWABLE(causeFirstPotentialThrown,_))
+    JT_CLASS_FINAL_METHOD(Void, setCauseLastPotentialThrown, JT_THROWABLE(causeLastPotentialThrown,_))
+JT_END_CLASS
+
+
 #endif /* JAVAPACKAGESEVENZIP_H_ */

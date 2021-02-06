@@ -18,10 +18,9 @@ class JNINativeCallContext;
 class JBindingSession;
 class JNIEnvInstance;
 
-#ifdef __ANDROID_API__
+// TODO Move to h-file
 namespace jni { inline void prepareExceptionCheck(JNIEnv * env); }
 jclass findClass(JNIEnv* env, const char* name);
-#endif
 
 template<typename T>
 struct CMyComPtrWrapper {
@@ -64,11 +63,9 @@ class JBindingSession {
     PlatformCriticalSection _threadContextMapCriticalSection;
     static JavaVM * _vm;
 
-#ifdef __ANDROID_API__
 public:
     static jmethodID _classLoaderID;
     static std::map<const char*, jobject> _classLoaderObjects;
-#endif
 
 #ifdef USE_MY_ASSERTS
 public:

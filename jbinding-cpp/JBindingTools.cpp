@@ -9,17 +9,7 @@
 
 #include "JBindingTools.h"
 
-#ifdef __ANDROID_API__
 #include "JavaStatInfos/JavaPackageSevenZip.h"
-#endif
-
-JT_BEGIN_CLASS("net/sf/sevenzipjbinding", SevenZipException)
-/*    */JT_CLASS_VIRTUAL_METHOD_OBJECT("Ljava/lang/Throwable;", initCause, JT_THROWABLE(cause,_))
-/*    */JT_CLASS_CONSTRUCTOR(JT_STRING(message, _))
-/*    */JT_CLASS_FINAL_METHOD(Void, setCauseLastThrown, JT_THROWABLE(causeLastThrown,_))
-/*    */JT_CLASS_FINAL_METHOD(Void, setCauseFirstPotentialThrown, JT_THROWABLE(causeFirstPotentialThrown,_))
-/*    */JT_CLASS_FINAL_METHOD(Void, setCauseLastPotentialThrown, JT_THROWABLE(causeLastPotentialThrown,_))
-JT_END_CLASS
 
 static const char * outOfMemory = "Out of memory";
 
@@ -37,7 +27,6 @@ static struct {
                               {E_INVALIDARG, "Invalid argument"}, // ((HRESULT)0x80070057L)
                               {0, NULL}, };
 
-#ifdef __ANDROID_API__
 jmethodID JBindingSession::_classLoaderID;
 std::map<const char*, jobject> JBindingSession::_classLoaderObjects;
 
@@ -53,6 +42,7 @@ static jobject addClassLoaderObject(JNIEnv* env, const char* name) {
     return classObject;
 }
 
+// TODO Move to better place
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *pjvm, void *reserved) {
     JNIEnv* env = nullptr;
     if (pjvm->GetEnv((void**)&env, JNI_VERSION_1_6) == JNI_OK) {
@@ -130,7 +120,6 @@ jclass findClass(JNIEnv* env, const char* name) {
     env->DeleteLocalRef(string);
     return clazz;
 }
-#endif
 
 /*
  * Return error message from error code
@@ -243,9 +232,7 @@ JNINativeCallContext::~JNINativeCallContext() {
             }
             sevenZipException = static_cast<jthrowable> (jni::SevenZipException::newInstance(
                     _jniCallOriginalEnv, message));
-#ifdef __ANDROID_API__
             _jniCallOriginalEnv->DeleteLocalRef(message);
-#endif
             assertNoExceptionOnJniCallOriginalEnv();
 
             if (_firstThrownException) {
