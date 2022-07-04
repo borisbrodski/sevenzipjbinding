@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">7-Zip-JBinding Test</string>
+    <string name="action_settings">Settings</string>
+    <!-- Strings used for fragments for navigation -->
+    <string name="run_description">Run tests</string>
+    <string name="output_fragment_label">Output</string>
+</resources>
