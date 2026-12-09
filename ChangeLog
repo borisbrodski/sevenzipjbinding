@@ -42,6 +42,15 @@ Release - 26.06-2.4 (application class loaders: Spring Boot, servlet containers,
 	  same archive throws instead of deadlocking.
 	  https://github.com/borisbrodski/sevenzipjbinding/issues/70
 
+	* Changed: the macOS library runs on older Macs again. The Intel
+	  (x86_64) library needs OS X 10.10 Yosemite or newer, the Apple Silicon
+	  (arm64) library macOS 11 or newer; 23.01-2.2 and 26.06-2.3 needed
+	  macOS 14 for both. 7-Zip calls that are newer than OS X 10.10
+	  (timespec_get, clock_gettime, futimens, utimensat) fall back to
+	  gettimeofday, utimes and lutimes on older systems. The macOS build now
+	  fails on any call newer than the minimum and on weak imports. Tested on
+	  OS X 10.10.5 (Mac mini Late 2012) and macOS 15.
+
 	* New: IOutFeatureSetDictionarySize - set the dictionary size of 7z
 	  archives (IOutCreateArchive7z, IOutUpdateArchive7z) independently of the
 	  compression level: less memory for compression and extraction, and with

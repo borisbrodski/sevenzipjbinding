@@ -55,6 +55,14 @@ Main features of 26.06-2.4 (application class loaders: Spring Boot, servlet cont
       supported; extraction and update still run one at a time per archive.
       Regression test: ConcurrentCloseTest.
 
+    * Changed: macOS minimum lowered from macOS 14 to OS X 10.10 Yosemite for
+      Intel Macs and to macOS 11 for Apple Silicon, so Intel Macs whose last
+      macOS update is older than macOS 14 are supported again.
+      7-Zip's newer time functions use fallbacks there. Tested on real
+      OS X 10.10.5 (Mac mini Late 2012) and on macOS 15. Note: the newest
+      Java 8 builds themselves need macOS 10.15 (for example Zulu 8u514);
+      on OS X 10.10 - 10.14 use an older Java 8 build such as Zulu 8u432.
+
     * New: set the dictionary size of 7z archives independently of the
       compression level (IOutFeatureSetDictionarySize.setDictionarySize(long),
       on IOutCreateArchive7z and IOutUpdateArchive7z; issue #61, pull request

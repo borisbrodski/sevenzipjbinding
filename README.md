@@ -72,7 +72,7 @@ Plus archive‑format **auto‑detection**, **password‑protected** archives, a
 | **Windows** | x86 · x64 · ARM64 |
 | **Linux** (glibc) | i386 · amd64 · ARMv5 · ARMv6 · ARMv7 · ARM64 |
 | **Linux** (musl / Alpine) | amd64 · ARMv7 · ARM64 |
-| **macOS** | Intel (x86_64) · Apple Silicon (arm64) · universal (AllMac, both in one dylib) |
+| **macOS** | Intel (x86_64, OS X 10.10+) · Apple Silicon (arm64, macOS 11+) · universal (AllMac, both in one dylib) |
 | **FreeBSD** | amd64 |
 
 The right native library is selected automatically at runtime.
@@ -147,6 +147,7 @@ and in‑memory round‑trips are on the site:
 ## ✅ Requirements
 
 - **Java 8 or newer** at runtime.
+- **macOS:** OS X 10.10 Yosemite or newer on Intel, macOS 11 or newer on Apple Silicon.
 - No external tools — the native 7‑Zip engine is bundled in the platform jar.
 
 ## 🔒 Security
