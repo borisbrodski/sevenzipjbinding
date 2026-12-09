@@ -1,6 +1,6 @@
 name: macOS build & test
 
-# Branch macos-10.11-legacy: UNTESTED-on-old-macOS preview build. x86_64 targets OS X 10.11 El Capitan
+# Branch macos-10.11-legacy: UNTESTED-on-old-macOS preview build. x86_64 targets OS X 10.10 Yosemite
 # (arm64 is always 11.0+). Calls newer than the target are hard errors (-Werror=unguarded-availability*).
 
 # Build THREE macOS platform artifacts on macos-15 (Apple Silicon; macos-14 was retired by GitHub 2026-11):
@@ -67,7 +67,7 @@ jobs:
           set -eux
           mkdir build-allmac && cd build-allmac
           cmake .. \
-            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_SYSTEM_NAME=Darwin -DAPPLE=TRUE -DSTATIC_BUILD=FALSE -DCMAKE_OSX_DEPLOYMENT_TARGET=10.11 \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_SYSTEM_NAME=Darwin -DAPPLE=TRUE -DSTATIC_BUILD=FALSE -DCMAKE_OSX_DEPLOYMENT_TARGET=10.10 \
             "-DCMAKE_C_FLAGS=-Werror=unguarded-availability -Werror=unguarded-availability-new" \
             "-DCMAKE_CXX_FLAGS=-Werror=unguarded-availability -Werror=unguarded-availability-new" \
             -DJAVA_SYSTEM=Mac "-DJAVA_ARCH=x86_64;arm64" \
@@ -93,7 +93,7 @@ jobs:
           set -eux
           mkdir build-thin && cd build-thin
           cmake .. \
-            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_SYSTEM_NAME=Darwin -DAPPLE=TRUE -DSTATIC_BUILD=FALSE -DCMAKE_OSX_DEPLOYMENT_TARGET=10.11 \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_SYSTEM_NAME=Darwin -DAPPLE=TRUE -DSTATIC_BUILD=FALSE -DCMAKE_OSX_DEPLOYMENT_TARGET=10.10 \
             "-DCMAKE_C_FLAGS=-Werror=unguarded-availability -Werror=unguarded-availability-new" \
             "-DCMAKE_CXX_FLAGS=-Werror=unguarded-availability -Werror=unguarded-availability-new" \
             -DJAVA_SYSTEM=Mac "-DJAVA_ARCH=${{ matrix.test_arch }}" \
@@ -122,7 +122,7 @@ jobs:
             # symbols newer than the deployment target are weak-imported; there must be none
             if nm -m "$lib" | grep '(undefined) weak'; then echo "weak imports found"; exit 1; fi
           done
-          otool -arch x86_64 -l build-thin/jbinding-cpp/lib7-Zip-JBinding.dylib 2>/dev/null | grep -A3 LC_VERSION_MIN_MACOSX | grep -q 'version 10.11' || test "${{ matrix.test_arch }}" = arm64
+          otool -arch x86_64 -l build-thin/jbinding-cpp/lib7-Zip-JBinding.dylib 2>/dev/null | grep -A3 LC_VERSION_MIN_MACOSX | grep -q 'version 10.10' || test "${{ matrix.test_arch }}" = arm64
 
       # --- Upload: universal from the arm64 leg only; each leg uploads its own thin ---
       - name: Upload AllMac (universal) zip
