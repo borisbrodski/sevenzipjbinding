@@ -104,6 +104,7 @@ import net.sf.sevenzipjbinding.junit.misc.ArchiveWithTwoPasswordsTest;
 import net.sf.sevenzipjbinding.junit.misc.AutodetectFormatOrderTest;
 import net.sf.sevenzipjbinding.junit.misc.ClassLoaderIsolationTest;
 import net.sf.sevenzipjbinding.junit.misc.ConcurrentCloseTest;
+import net.sf.sevenzipjbinding.junit.misc.ExtractThreadCountTest;
 import net.sf.sevenzipjbinding.junit.misc.ItemTypeTest;
 import net.sf.sevenzipjbinding.junit.misc.JniReferencesTest;
 import net.sf.sevenzipjbinding.junit.misc.ReusableBufferOutStreamTest;
@@ -520,6 +521,7 @@ public class AllTestSuite extends TestSuite {
             JniReferencesTest.class, //
             ClassLoaderIsolationTest.class, //
             ConcurrentCloseTest.class, //
+            ExtractThreadCountTest.class, //
             AutodetectFormatOrderTest.class, //
             ItemTypeTest.class, //
             ReusableBufferOutStreamTest.class, //

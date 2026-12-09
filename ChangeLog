@@ -51,6 +51,18 @@ Release - 26.06-2.4 (application class loaders: Spring Boot, servlet containers,
 	  fails on any call newer than the minimum and on weak imports. Tested on
 	  OS X 10.10.5 (Mac mini Late 2012) and macOS 15.
 
+	* New: IInArchive.setThreadCount(int) limits the threads 7-Zip uses to
+	  extract, like IOutFeatureSetMultithreading.setThreadCount() for
+	  compression (issue #102). 7-Zip decodes multi-block LZMA2 (7z, xz) on
+	  its own threads and runs the coders of 7z folders with a filter (BCJ,
+	  BCJ2) in its multi-thread mixer; the extraction callbacks and the
+	  archive stream are called from there. With 1 every callback runs on the
+	  thread that called extract() (MT=1, and for 7z also MTF=off). In 7z the
+	  count is shared with compression: a connected out-archive without its
+	  own thread count uses it; one with its own doesn't change the count of
+	  later extractions. Formats without a thread count ignore it.
+	  https://github.com/borisbrodski/sevenzipjbinding/issues/102
+
 	* New: IOutFeatureSetDictionarySize - set the dictionary size of 7z
 	  archives (IOutCreateArchive7z, IOutUpdateArchive7z) independently of the
 	  compression level: less memory for compression and extraction, and with

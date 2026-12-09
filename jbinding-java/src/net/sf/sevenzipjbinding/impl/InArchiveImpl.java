@@ -114,6 +114,26 @@ public final class InArchiveImpl implements IInArchive {
     private ArchiveFormat archiveFormat;
 
     /**
+     * Thread count for extraction, see {@link #setThreadCount(int)}. Sent to 7-Zip lazily, right before an extraction,
+     * because 7-Zip keeps one property set per archive object that the connected out-archive replaces before every
+     * update.
+     */
+    private volatile int threadCount = -1;
+
+    /**
+     * Marker for {@link #appliedThreadCount}: the property set 7-Zip currently holds may contain a thread count this
+     * in-archive didn't send (the connected out-archive sent one).
+     */
+    static final int THREAD_COUNT_UNKNOWN = Integer.MIN_VALUE;
+
+    /**
+     * Thread count in the property set 7-Zip currently holds: <code>-1</code> none (7-Zip default), or
+     * {@link #THREAD_COUNT_UNKNOWN}. Guarded by {@link #threadCountLock}.
+     */
+    private int appliedThreadCount = -1;
+    private final Object threadCountLock = new Object();
+
+    /**
      * Serializes {@link #close()} against the native calls: every method calling into 7-Zip holds the read lock,
      * <code>close()</code> takes the write lock and so waits for calls running on other threads. Reentrant: callbacks
      * running on the calling thread may use the archive. Shared with the connected {@link OutArchiveImpl}.
@@ -129,6 +149,7 @@ public final class InArchiveImpl implements IInArchive {
         lockForCall();
         Throwable thrown = null;
         try {
+            applyThreadCount();
             nativeExtract(indices, testMode, extractCallback);
         } catch (Throwable t) {
             thrown = t;
@@ -145,6 +166,7 @@ public final class InArchiveImpl implements IInArchive {
         lockForCall();
         Throwable thrown = null;
         try {
+            applyThreadCount();
             ExtractSlowCallback extractCallback = new ExtractSlowCallback(outStream);
             nativeExtract(new int[] { index }, false, extractCallback);
             return extractCallback.getExtractOperationResult();
@@ -165,6 +187,7 @@ public final class InArchiveImpl implements IInArchive {
         lockForCall();
         Throwable thrown = null;
         try {
+            applyThreadCount();
             ExtractSlowCryptoCallback extractCallback = new ExtractSlowCryptoCallback(outStream, password);
             nativeExtract(new int[] { index }, false, extractCallback);
             return extractCallback.getExtractOperationResult();
@@ -178,6 +201,59 @@ public final class InArchiveImpl implements IInArchive {
 
     private native void nativeExtract(int[] indices, boolean testMode, IArchiveExtractCallback extractCallback)
             throws SevenZipException;
+
+    /**
+     * {@inheritDoc}
+     */
+    public void setThreadCount(int threadCount) throws SevenZipException {
+        if (threadCount < -1) {
+            throw new IllegalArgumentException(
+                    "Thread count must be -1 (default), 0 (all processors) or positive: " + threadCount);
+        }
+        lockForCall();
+        this.threadCount = threadCount;
+        unlockAfterCall(null);
+    }
+
+    int getThreadCount() {
+        return threadCount;
+    }
+
+    /**
+     * Send the extraction thread count to 7-Zip if the property set it holds has a different one. Called with the read
+     * lock held, right before each extraction.
+     */
+    private void applyThreadCount() throws SevenZipException {
+        synchronized (threadCountLock) {
+            int count = threadCount;
+            if (count == appliedThreadCount) {
+                return;
+            }
+            // 7-Zip resets its property set before it parses the new one, so even a failing call replaces it
+            appliedThreadCount = count;
+            nativeSetThreadCount(count, archiveFormat == ArchiveFormat.SEVEN_ZIP);
+        }
+    }
+
+    /**
+     * Called by the connected out-archive after it sent its property set to 7-Zip.
+     *
+     * @param sentThreadCount
+     *            thread count of that set, <code>-1</code> if it had none
+     */
+    void outArchivePropertiesApplied(int sentThreadCount) {
+        synchronized (threadCountLock) {
+            appliedThreadCount = sentThreadCount == -1 ? -1 : THREAD_COUNT_UNKNOWN;
+        }
+    }
+
+    /**
+     * Set the property set of the archive to the thread count: <code>-1</code> - empty set (7-Zip defaults),
+     * <code>0</code> - all processors, <code>N</code> - at most N threads (with <code>sevenZip</code> and
+     * <code>N == 1</code> also without the multi-thread coder mixer). Formats without ISetProperties or without a thread
+     * count property ignore it.
+     */
+    private native void nativeSetThreadCount(int threadCount, boolean sevenZip) throws SevenZipException;
 
     private native Object nativeGetArchiveProperty(int propID) throws SevenZipException;
 

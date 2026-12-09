@@ -108,14 +108,24 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
                 // The 'b' suffix makes 7-Zip read the value as bytes. A plain number would be read as a power of two.
                 dictionarySizeSpec = dictionarySize + "b";
             }
-            boolean anyPropertySet = compressionLevel != -1 || headerEncryptionValue != -1 || threadCount >= 0
+            // In 7-Zip one thread count serves extraction and compression of an archive object. Without an own one,
+            // a connected out-archive keeps the one set for extraction (IInArchive.setThreadCount()).
+            int effectiveThreadCount = threadCount;
+            if (effectiveThreadCount < 0 && inArchive != null) {
+                effectiveThreadCount = ((InArchiveImpl) inArchive).getThreadCount();
+            }
+            boolean anyPropertySet = compressionLevel != -1 || headerEncryptionValue != -1 || effectiveThreadCount >= 0
                     || solidBlockSpecDefined || dictionarySizeSpec != null;
             // 7-Zip keeps the properties until the next call. If an earlier operation on this archive object sent some,
             // an empty property list is still needed to reset them to the defaults.
             if (anyPropertySet || propertiesApplied) {
                 // A failing call may still have applied the properties before the rejected one
                 propertiesApplied = true;
-                nativeSetProperties(compressionLevel, headerEncryptionValue, threadCount, solidBlockSpec,
+                if (inArchive != null) {
+                    // Also a failing call replaces the property set the in-archive sent for extraction
+                    ((InArchiveImpl) inArchive).outArchivePropertiesApplied(effectiveThreadCount);
+                }
+                nativeSetProperties(compressionLevel, headerEncryptionValue, effectiveThreadCount, solidBlockSpec,
                         solidBlockSpecDefined, dictionarySizeSpec);
                 propertiesApplied = anyPropertySet;
             }

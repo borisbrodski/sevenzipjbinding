@@ -63,6 +63,15 @@ Main features of 26.06-2.4 (application class loaders: Spring Boot, servlet cont
       Java 8 builds themselves need macOS 10.15 (for example Zulu 8u514);
       on OS X 10.10 - 10.14 use an older Java 8 build such as Zulu 8u432.
 
+    * New: IInArchive.setThreadCount(int) - the number of threads 7-Zip may use
+      to extract (issue #102). 7-Zip decodes multi-block LZMA2 (7z, xz) on its
+      own threads and calls your IArchiveExtractCallback, ISequentialOutStream
+      and the archive's IInStream from there; 7z folders with a filter (BCJ,
+      BCJ2) do so on any number of CPUs. setThreadCount(1) keeps every callback
+      on the thread that called extract() - for callbacks with thread-confined
+      resources (ThreadLocals, JDBC connections, UI toolkits). Regression
+      test: ExtractThreadCountTest.
+
     * New: set the dictionary size of 7z archives independently of the
       compression level (IOutFeatureSetDictionarySize.setDictionarySize(long),
       on IOutCreateArchive7z and IOutUpdateArchive7z; issue #61, pull request

@@ -152,6 +152,63 @@ JBINDING_JNIEXPORT jint JNICALL Java_net_sf_sevenzipjbinding_impl_InArchiveImpl_
 }
 
 /*
+ * Class:     net_sf_sevenzipjbinding_impl_InArchiveImpl
+ * Method:    nativeSetThreadCount
+ * Signature: (IZ)V
+ *
+ * Replace the property set of the archive object with the extraction thread count (issue #102):
+ *   -1: empty set (7-Zip defaults), 0: MT=on (all processors), N: MT=N.
+ * For 7z and N == 1 also MTF=off: folders with several coders (BCJ2 + LZMA, filter + LZMA) would otherwise run one
+ * thread per coder in 7-Zip's multi-thread mixer.
+ * 7-Zip resets all properties before it parses the new set (it holds one set for extraction and update). Formats
+ * without ISetProperties, or that reject the thread count, ignore the call: like 7-Zip's -mmt switch.
+ */
+JBINDING_JNIEXPORT void JNICALL Java_net_sf_sevenzipjbinding_impl_InArchiveImpl_nativeSetThreadCount(
+                                                                                                     JNIEnv * env,
+                                                                                                     jobject thiz,
+                                                                                                     jint threadCount,
+                                                                                                     jboolean sevenZip) {
+    TRACE("InArchiveImpl::nativeSetThreadCount(" << threadCount << "). ThreadID=" << PlatformGetCurrentThreadId());
+
+    JBindingSession & jbindingSession = GetJBindingSession(env, thiz);
+    JNINativeCallContext jniNativeCallContext(jbindingSession, env);
+    JNIEnvInstance jniEnvInstance(jbindingSession, jniNativeCallContext, env);
+
+    CMyComPtr<IInArchive> archive(GetArchive(env, thiz));
+    if (archive == NULL) {
+        TRACE("Archive==NULL. Do nothing...");
+        return;
+    }
+
+    CMyComPtr<ISetProperties> setProperties;
+    if (archive->QueryInterface(IID_ISetProperties, (void**)&setProperties) != S_OK) {
+        TRACE("No ISetProperties: format has no thread count. Ignoring.");
+        return;
+    }
+
+    const wchar_t *names[2];
+    NWindows::NCOM::CPropVariant propValues[2];
+    UInt32 size = 0;
+    if (threadCount >= 0) {
+        names[size] = L"MT";
+        if (threadCount == 0) {
+            propValues[size++] = true; // Count of available processors
+        } else {
+            propValues[size++] = (UInt32)threadCount;
+        }
+        if (threadCount == 1 && sevenZip) {
+            names[size] = L"MTF";
+            propValues[size++] = false;
+        }
+    }
+
+    HRESULT result = setProperties->SetProperties(names, propValues, size);
+    if (result != S_OK) {
+        TRACE("SetProperties() rejected the thread count. Ignoring. Result: 0x" << std::hex << result);
+    }
+}
+
+/*
  * Class:     net_sf_sevenzip_impl_InArchiveImpl
  * Method:    nativeClose
  * Signature: ()V
