@@ -192,6 +192,11 @@ be used to develop a program that recreates the RAR compression algorithm), and 
 (Zstandard and LZFSE decoders, xxHash) are under BSD licenses.
 See [`COPYING`](COPYING), [`LGPL`](LGPL) and [`License.txt`](License.txt) (the 7‑Zip engine license).
 
+**Android, shrunk and shaded builds:** the Java part (`sevenzipjbinding.jar`) carries an additional
+permission, [`LGPL-Java-Exception.txt`](LGPL-Java-Exception.txt): you may compile it into your app's
+`classes.dex`, an R8/ProGuard-shrunk or shaded jar or a GraalVM native image without having to make it
+replaceable there. The native library stays under the plain LGPL terms above.
+
 ## 🙏 Acknowledgements
 
 Built on [7‑Zip](https://www.7-zip.org/) by Igor Pavlov and [p7zip](https://p7zip.sourceforge.net/).

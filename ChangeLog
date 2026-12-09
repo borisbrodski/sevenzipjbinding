@@ -90,6 +90,12 @@ Release - 26.06-2.4 (application class loaders: Spring Boot, servlet containers,
 	  The native wrapper also checks the result of NewByteArray and reports a
 	  non-positive write() result before touching the processed size.
 
+	* License: the Java part (sevenzipjbinding.jar) has an additional
+	  permission to the LGPL, LGPL-Java-Exception.txt: it may be compiled into
+	  an application's classes.dex (Android), a shrunk or shaded jar or a
+	  GraalVM native image without having to stay replaceable there. The
+	  native library and the 7-Zip engine keep their licenses (issue #73).
+
 	* Security: SECURITY.md lists the supported releases and the 7-Zip
 	  vulnerabilities affecting 23.01-2.x and 16.02-2.01, and how to report
 	  (issue #97); README points to it.

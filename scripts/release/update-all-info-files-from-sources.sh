@@ -5,6 +5,7 @@ FILES_TO_UPDATE="
   COPYING
   ChangeLog
   LGPL
+  LGPL-Java-Exception.txt
   NEWS
   README.md
   ReleaseNotes.txt

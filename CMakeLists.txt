@@ -354,6 +354,7 @@ INSTALL(FILES   AUTHORS
                 ChangeLog
                 COPYING
                 LGPL
+                LGPL-Java-Exception.txt
                 License.txt
                 README.md
                 ReleaseNotes.txt

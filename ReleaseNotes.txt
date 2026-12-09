@@ -98,6 +98,13 @@ Main features of 26.06-2.4 (application class loaders: Spring Boot, servlet cont
       new array per chunk; useful for very large extractions and small heaps
       (issue #69).
 
+    * License: an additional permission for the Java part (sevenzipjbinding.jar),
+      LGPL-Java-Exception.txt, lets closed-source apps compile it into their
+      Android classes.dex, an R8/ProGuard-shrunk or shaded jar or a GraalVM
+      native image; the LGPL alone requires it to stay replaceable, which a dex
+      file can't offer (issue #73). The native library is unchanged: plain LGPL
+      (7-Zip engine: LGPL + unRAR restriction + BSD parts, see License.txt).
+
     * Security: SECURITY.md (supported releases, 7-Zip vulnerabilities of the
       older releases, how to report), see issue #97.
 
