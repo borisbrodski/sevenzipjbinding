@@ -3,7 +3,6 @@ package net.sf.sevenzipjbinding.junit.compression;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -66,6 +65,13 @@ import net.sf.sevenzipjbinding.util.ByteArrayStream;
  */
 public class CompressFeatureCombinations7zTest extends JUnitNativeTestBase<VoidContext> {
     private static final Date FIXED_TIME = new Date(1700000000000L); // 2023-11-14, arbitrary
+
+    /**
+     * 7-Zip draws a random AES IV for every encrypted archive and stores it in the header, which is LZMA-packed before
+     * it gets encrypted too. Now and then the packed header crosses a block boundary, so two archives built with the
+     * same settings may differ by one AES block in size.
+     */
+    private static final int AES_BLOCK_SIZE = 16;
     private static final long SEED = 0x7A93L;
     private static final int COMBINATIONS_PER_RANDOM_ARCHIVE = 5;
     private static final String[] WORDS = { "alpha ", "beta ", "gamma ", "delta ", "epsilon ", "zeta ", "eta ",
@@ -833,7 +839,7 @@ public class CompressFeatureCombinations7zTest extends JUnitNativeTestBase<VoidC
     /**
      * A lost level would leave the default level 5. With all the other features set, level 0 must store the files
      * (checked by {@link #verify}) and the fast levels 1-4 must give archives of other size, than level 5. The same
-     * level must give the same size.
+     * level must give the same size (up to {@link #AES_BLOCK_SIZE}).
      */
     @Test
     public void levelTogetherWithAllOtherFeatures() throws Exception {
@@ -847,18 +853,18 @@ public class CompressFeatureCombinations7zTest extends JUnitNativeTestBase<VoidC
             }
             String where = (update ? "update" : "create") + ", sizes by level: " + Arrays.toString(sizes);
             for (int level = 1; level <= 4; level++) {
-                assertNotEquals("Level " + level + ", " + where, sizes[level], sizes[5]);
+                assertDifferentSize("Level " + level + ", " + where, sizes[5], sizes[level]);
             }
             Features level5 = new Features().level(5).headerEncryption(true).threadCount(2).solidFiles(1000)
                     .solidSize(1000000).solidExtension(false).password("secret").decoys();
-            assertEquals(where, sizes[5], buildAndVerify(items, level5, update, new Random(SEED)));
+            assertSameSize(where, sizes[5], buildAndVerify(items, level5, update, new Random(SEED)));
         }
     }
 
     /**
      * LZMA2 (levels 1-2) splits a big solid block into 1 MB chunks if it has more than one thread, which changes the
-     * archive size: 1 thread vs. 2 threads must give different archives, 2 vs. 3 threads - the same, with all the other
-     * features set. Thread count 0 (count of processors) must match 1 thread on a single processor, 2 threads
+     * archive size: 1 thread vs. 2 threads must give different archives, 2 vs. 3 threads - the same (up to
+     * {@link #AES_BLOCK_SIZE}), with all the other features set. Thread count 0 (count of processors) must match 1 thread on a single processor, 2 threads
      * otherwise. A lost thread count would leave the default (count of processors) for all of them.
      */
     @Test
@@ -877,12 +883,22 @@ public class CompressFeatureCombinations7zTest extends JUnitNativeTestBase<VoidC
                 sizes[threadCount] = buildAndVerify(items, features, update, new Random(threadCount));
             }
             String where = (update ? "update" : "create") + ", sizes by thread count: " + Arrays.toString(sizes);
-            assertNotEquals(where, sizes[1], sizes[2]);
-            assertEquals(where, sizes[2], sizes[3]);
+            assertDifferentSize(where, sizes[1], sizes[2]);
+            assertSameSize(where, sizes[2], sizes[3]);
             int processors = Runtime.getRuntime().availableProcessors();
-            assertEquals("Thread count 0, processors: " + processors + ", " + where, sizes[processors == 1 ? 1 : 2],
+            assertSameSize("Thread count 0, processors: " + processors + ", " + where, sizes[processors == 1 ? 1 : 2],
                     sizes[0]);
         }
+    }
+
+    private static void assertSameSize(String message, int expected, int actual) {
+        assertTrue(message + ": expected " + expected + " (+/- " + AES_BLOCK_SIZE + "), but was " + actual,
+                Math.abs(actual - expected) <= AES_BLOCK_SIZE);
+    }
+
+    private static void assertDifferentSize(String message, int unexpected, int actual) {
+        assertTrue(message + ": expected other than " + unexpected + " (+/- " + AES_BLOCK_SIZE + "), but was " + actual,
+                Math.abs(actual - unexpected) > AES_BLOCK_SIZE);
     }
 
     private int buildAndVerify(List<Item> items, Features features, boolean update, Random random)
