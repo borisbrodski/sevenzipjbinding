@@ -43,6 +43,13 @@ Main features of 26.06-2.4 (application class loaders: Spring Boot, servlet cont
       stating that it needs a seekable IOutStream (RandomAccessFileOutStream,
       ByteArrayStream). Regression test: CompressSequentialOutStreamTest.
 
+    * Fixed: JVM crash (SIGSEGV in CrcUpdate) when an ISequentialInStream or
+      IInStream returned -1 at the end of the stream, as java.io.InputStream does,
+      instead of the documented 0 (issue #103). The returned value was used
+      unchecked as the number of bytes read. A negative value or a value above
+      data.length now ends the operation with a SevenZipException that explains
+      the contract. Regression test: InStreamReadContractTest.
+
     * Fixed: JVM crash when one archive was used from several threads at the
       same time - item properties read by one thread (a GUI renderer, a
       scanner) while another thread extracts or closes the archive (issues

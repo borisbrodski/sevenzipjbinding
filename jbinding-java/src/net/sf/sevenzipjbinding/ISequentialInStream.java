@@ -23,6 +23,10 @@ public interface ISequentialInStream extends Closeable {
      * <code>data.length</code>. You must call the <code>read()</code> function in a loop if you need an exact amount of
      * data.<br>
      * <br>
+     * <i>Note:</i> unlike {@link java.io.InputStream#read(byte[])}, the end of the stream is signaled with 0, not with
+     * -1. A negative return value or a value greater than <code>data.length</code> breaks the contract: the current
+     * operation fails with a {@link SevenZipException}.<br>
+     * <br>
      * <i>Note:</i> depending on the archive format and the data size this method may be called from different threads.
      * Synchronized implementation may be required.
      * 

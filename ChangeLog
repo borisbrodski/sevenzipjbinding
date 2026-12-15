@@ -28,6 +28,15 @@ Release - 26.06-2.4 (application class loaders: Spring Boot, servlet containers,
 	  written sequentially, 7z throws a SevenZipException that names the
 	  requirement.
 
+	* Fixed: JVM crash (SIGSEGV in CrcUpdate) when ISequentialInStream.read()
+	  or IInStream.read() returned -1 at the end of the stream, like
+	  java.io.InputStream does, instead of the documented 0 (issue #103). The
+	  native layer used the returned value unchecked as the number of bytes in
+	  7-Zip's buffer. A value below 0 or above data.length now ends the
+	  operation with a SevenZipException that states the contract.
+	  Regression test: InStreamReadContractTest.
+	  https://github.com/borisbrodski/sevenzipjbinding/issues/103
+
 	* Fixed: JVM crash (SIGSEGV, "double free or corruption") when several
 	  threads used one archive at the same time, for example a Swing renderer
 	  reading item properties while another thread extracted or closed the
