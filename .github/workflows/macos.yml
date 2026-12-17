@@ -21,6 +21,10 @@ name: macOS build & test
 on:
   workflow_dispatch:
 
+# Least privilege: the jobs only read the repo and the CI fixture release.
+permissions:
+  contents: read
+
 jobs:
   build-test:
     name: build + test (${{ matrix.test_arch }} JVM)

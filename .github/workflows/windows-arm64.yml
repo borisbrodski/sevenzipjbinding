@@ -15,6 +15,10 @@ on:
 env:
   LLVM_MINGW_VERSION: "20250709"
 
+# Least privilege: the jobs only read the repo and the CI fixture release.
+permissions:
+  contents: read
+
 jobs:
   build-test:
     name: Windows arm64 build + test (llvm-mingw, native)

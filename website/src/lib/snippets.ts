@@ -52,9 +52,13 @@ export function loadSnippet(className: string): string {
 export function loadOutput(name: string): string | null {
   const file = resolve(OUTPUT_DIR, `${name}.html`);
   if (!existsSync(file)) return null;
-  return readFileSync(file, 'utf8')
-    .replace(/<br\s*\/?>/gi, '')
-    .replace(/<[^>]+>/g, '')
+  let text = readFileSync(file, 'utf8').replace(/<br\s*\/?>/gi, '');
+  // strip tags until none are left: one pass would turn "<<b>x>" into "<x>"
+  for (let prev = ''; prev !== text; ) {
+    prev = text;
+    text = text.replace(/<[^>]*>/g, '');
+  }
+  return text
     .replace(/&#60;/g, '<')
     .replace(/&#62;/g, '>')
     .replace(/&lt;/g, '<')

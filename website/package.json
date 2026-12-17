@@ -17,5 +17,10 @@
   },
   "volta": {
     "node": "22.23.4"
+  },
+  "overrides": {
+    "css-what": "^8.1.0",
+    "css-select": "^7.0.0",
+    "semver": "^7.8.6"
   }
 }

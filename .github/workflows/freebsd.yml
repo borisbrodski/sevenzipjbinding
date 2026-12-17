@@ -8,6 +8,10 @@ name: FreeBSD build & test
 on:
   workflow_dispatch:
 
+# Least privilege: the jobs only read the repo and the CI fixture release.
+permissions:
+  contents: read
+
 jobs:
   freebsd-amd64:
     name: FreeBSD 14 amd64 build + test
