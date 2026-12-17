@@ -4,9 +4,29 @@
 Known issues
 ------------
 
-    * None currently tracked.
-      (CVE-2024-11477, the 7-Zip Zstandard decompression issue affecting 23.01-2.x, is resolved
-      as of 26.06-2.3 - the bundled engine now postdates the upstream fix in 7-Zip 24.07.)
+    * No known security issues. (CVE-2024-11477, the 7-Zip Zstandard decompression issue
+      affecting 23.01-2.x, is resolved as of 26.06-2.3 - the bundled engine now postdates
+      the upstream fix in 7-Zip 24.07.)
+
+    * JVM crash (SIGSEGV) when ISequentialOutStream.write() returns more than the
+      number of bytes it was given (data.length) during 7z extraction; zip extraction
+      throws a SevenZipException. write() must return the number of bytes it
+      consumed, 1 to data.length (the same applies to IReusableBufferOutStream:
+      1 to length). Correct streams are not affected. The value will be checked
+      like the result of ISequentialInStream.read() (issue #103) in the next
+      release.
+
+    * JVM abort ("FATAL ERROR: Out of memory during method lookup") instead of an
+      OutOfMemoryError when the Java heap runs out while 7-Zip-JBinding calls an
+      input stream. Depends on where the heap runs out: elsewhere a normal
+      OutOfMemoryError is thrown. Give the JVM enough heap for the data your
+      callbacks keep. To be fixed in the next release.
+
+    * Reported, not yet reproduced: with -Xcheck:jni, reading one archive from
+      several threads at the same time occasionally aborts the JVM with "Bad
+      global or local ref" in nativeGetProperty. No crash was seen without
+      -Xcheck:jni (26.06-2.3 crashed in every run of the same test, see the
+      fix for issues #70/#62 below). Under investigation.
 
 
 Main features of 26.06-2.4 (application class loaders: Spring Boot, servlet containers, OSGi)
@@ -128,8 +148,11 @@ Main features of 26.06-2.4 (application class loaders: Spring Boot, servlet cont
       state which formats need a seekable output stream and that 7z may reorder
       items on update (unchanged items keep their solid block).
 
-    * Java API and binaries: no API changes; binary and source compatible with
-      26.06-2.3. Maven coordinates unchanged.
+    * Java API: additions only. Code that calls 7-Zip-JBinding is binary and
+      source compatible with 26.06-2.3. One exception: IInArchive got the new
+      method setThreadCount(int), so a class of your own that implements
+      IInArchive (for example a test mock or a delegating wrapper) must add it
+      to compile. Maven coordinates unchanged.
 
 
 Main features of 26.06-2.3 (engine upgrade to 7-Zip 26.06)

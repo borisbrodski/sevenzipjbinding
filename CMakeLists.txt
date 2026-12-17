@@ -358,6 +358,7 @@ INSTALL(FILES   AUTHORS
                 License.txt
                 README.md
                 ReleaseNotes.txt
+                SECURITY.md
                 THANKS
         DESTINATION .)
 INSTALL(FILES	CMakeFile-bin-dist.txt

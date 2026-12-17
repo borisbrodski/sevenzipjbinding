@@ -79,27 +79,27 @@ The right native library is selected automatically at runtime.
 
 ## 🚀 Install
 
-Current version: **`26.06-2.3`** (7‑Zip engine 26.06).
+Current version: **`26.06-2.4`** (7‑Zip engine 26.06).
 
 **Maven**
 ```xml
 <dependency>
     <groupId>net.sf.sevenzipjbinding</groupId>
     <artifactId>sevenzipjbinding</artifactId>
-    <version>26.06-2.3</version>
+    <version>26.06-2.4</version>
 </dependency>
 <!-- native libraries for all platforms (auto-detected at runtime) -->
 <dependency>
     <groupId>net.sf.sevenzipjbinding</groupId>
     <artifactId>sevenzipjbinding-all-platforms</artifactId>
-    <version>26.06-2.3</version>
+    <version>26.06-2.4</version>
 </dependency>
 ```
 
 **Gradle**
 ```groovy
-implementation 'net.sf.sevenzipjbinding:sevenzipjbinding:26.06-2.3'
-implementation 'net.sf.sevenzipjbinding:sevenzipjbinding-all-platforms:26.06-2.3'
+implementation 'net.sf.sevenzipjbinding:sevenzipjbinding:26.06-2.4'
+implementation 'net.sf.sevenzipjbinding:sevenzipjbinding-all-platforms:26.06-2.4'
 ```
 
 > 💡 `-all-platforms` bundles every native (largest, works everywhere). To keep your artifact small,
@@ -152,7 +152,8 @@ and in‑memory round‑trips are on the site:
 
 ## 🔒 Security
 
-No known security issues in the current release. **Only the `26.06‑2.x` releases are supported.**
+No known security issues in the current release (other known issues: see the
+[release notes](ReleaseNotes.txt)). **Only the `26.06‑2.x` releases are supported.**
 Every earlier release bundles an outdated 7‑Zip engine with known vulnerabilities and must not be used
 on untrusted archives: `23.01‑2.x` (7‑Zip 23.01) is affected by **CVE‑2024‑11477** (Zstandard, CVSS 7.8,
 [#72](https://github.com/borisbrodski/sevenzipjbinding/issues/72)), CVE‑2026‑14266 (XZ) and the other

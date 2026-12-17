@@ -24,8 +24,10 @@ for shipping 16.02-2.01.
 
 ## Upgrading
 
-The Java API of `26.06-2.x` is source and binary compatible with `16.02-2.01` and `23.01-2.x`; in most
-projects the upgrade is a version change in the build file. See the
+For code that calls 7-Zip-JBinding, the Java API of `26.06-2.x` is source and binary compatible with
+`16.02-2.01` and `23.01-2.x`; in most projects the upgrade is a version change in the build file. Only
+classes of your own that implement a 7-Zip-JBinding interface may have to add new methods (for example
+`IInArchive.setThreadCount(int)` since `26.06-2.4`). See the
 [README](README.md) for the Maven coordinates and the
 [release notes](ReleaseNotes.txt) for behaviour changes.
 
