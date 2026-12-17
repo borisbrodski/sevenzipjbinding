@@ -323,9 +323,7 @@ const mavenDep = `<dependency>
     :root[data-theme='light'] .hero-art .art7 { mix-blend-mode: multiply; filter: drop-shadow(0 14px 34px rgba(201,100,26,.22)); }
     @media (max-width: 900px) {
       .hero-grid { grid-template-columns: 1fr; gap: 8px; padding-top: 28px; padding-bottom: 56px; }
-      /* the 7-zipper-cup logo moves above the text, smaller and centred */
-      .hero-art { order: -1; height: auto; display: flex; justify-content: center; }
-      .hero-art .art7 { position: static; width: min(230px, 58vw); }
+      .hero-art { display: none; }
       .hero-sub { font-size: 1.05rem; }
     }
     @media (max-width: 560px) {
