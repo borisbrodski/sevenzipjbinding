@@ -40,7 +40,7 @@ INCLUDE(cmake/FindJavaExtended.cmake)
 
 
 # Change version also in SevenZip.SEVENZIPJBINDING_VERSION
-SET(SEVENZIPJBINDING_VERSON 26.06-2.3)
+SET(SEVENZIPJBINDING_VERSON 26.06-2.4)
 
 
 
@@ -354,9 +354,11 @@ INSTALL(FILES   AUTHORS
                 ChangeLog
                 COPYING
                 LGPL
+                LGPL-Java-Exception.txt
                 License.txt
                 README.md
                 ReleaseNotes.txt
+                SECURITY.md
                 THANKS
         DESTINATION .)
 INSTALL(FILES	CMakeFile-bin-dist.txt

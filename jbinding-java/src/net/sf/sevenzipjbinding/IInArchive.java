@@ -20,8 +20,15 @@ import net.sf.sevenzipjbinding.simple.ISimpleInArchive;
 public interface IInArchive extends Closeable {
     /**
      * Close archive. This method should be the last one called on the implementation of this interface. After this call
-     * no more methods should be called.
-     * 
+     * every other method throws a {@link SevenZipException} ("InArchive closed").
+     * <p>
+     * Calls to this archive are serialized against <code>close()</code>: if another thread is still inside a method of
+     * this archive (or of its connected out-archive), <code>close()</code> waits for that call to return, and a call
+     * that starts afterwards throws instead of touching the closed archive. Reading properties from several threads at
+     * once is fine; extraction and update must run one at a time. <code>close()</code> must not be called from a
+     * callback of this archive (on the thread running the extraction or update): it throws a
+     * {@link SevenZipException} instead of deadlocking.
+     *
      * @throws SevenZipException
      *             7-Zip or 7-Zip-JBinding error occurs. Use {@link SevenZipException#printStackTraceExtended()} to get
      *             stack traces of this SevenZipException and of all thrown 'caused by' exceptions.
@@ -128,6 +135,39 @@ public interface IInArchive extends Closeable {
      */
     public ExtractOperationResult extractSlow(int index, ISequentialOutStream outStream, String password)
             throws SevenZipException;
+
+    /**
+     * Set the maximum number of threads 7-Zip may use to <b>extract</b> items of this archive, the way
+     * {@link IOutFeatureSetMultithreading#setThreadCount(int)} does for compression. Takes effect for every following
+     * {@link #extract(int[], boolean, IArchiveExtractCallback)} and <code>extractSlow()</code> call.
+     * <p>
+     * 7-Zip decodes multi-block LZMA2 (7z, xz) on its own worker threads and runs the coders of a 7z folder with a
+     * filter (BCJ, BCJ2) on threads of its coder mixer; {@link IArchiveExtractCallback}, the {@link ISequentialOutStream}
+     * and the archive's {@link IInStream} are then called from those threads. The thread count also limits the decoder
+     * threads of bzip2 and of zip items. With a thread count of <code>1</code> extraction runs single-threaded and every
+     * callback runs on the thread that called <code>extract()</code>. Use it if your callbacks use thread-confined
+     * resources (<code>ThreadLocal</code>s, JDBC connections, UI toolkits).
+     * <p>
+     * Formats without multi-threaded decoding (tar, gzip, iso, ...) accept and ignore the call, like 7-Zip's
+     * <code>-mmt</code> switch. Multi-threaded LZMA2 decoding is also limited by the available memory, so 7-Zip may
+     * decode single-threaded although more threads are allowed.
+     * <p>
+     * In a 7z archive the thread count of extraction and compression is one setting. If the connected out-archive
+     * ({@link #getConnectedOutArchive7z()}) sets no thread count of its own, an update uses this one, for compression
+     * as well as for decoding the existing data.
+     *
+     * @param threadCount
+     *            maximum number of threads,<br>
+     *            <code>1</code> - single-threaded, every callback on the calling thread,<br>
+     *            <code>0</code> - match the count of available processors,<br>
+     *            <code>-1</code> - 7-Zip default (the count of available processors)
+     * @throws IllegalArgumentException
+     *             <code>threadCount</code> is less than <code>-1</code>
+     * @throws SevenZipException
+     *             the archive is closed
+     * @since 26.06-2.4
+     */
+    public void setThreadCount(int threadCount) throws SevenZipException;
 
     /**
      * Get value of archive property <code>propID</code>.

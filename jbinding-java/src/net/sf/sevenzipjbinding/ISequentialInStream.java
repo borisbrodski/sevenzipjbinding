@@ -4,7 +4,13 @@ import java.io.Closeable;
 
 /**
  * Interface used to operate with a sequential input stream.
- * 
+ * <p>
+ * <b>Threading:</b> 7-Zip-JBinding may call this method on threads created by 7-Zip, for example during multithreaded
+ * 7z or zip compression and LZMA2 decompression, not only on the thread that called the binding. Streams of different
+ * archive items may be used concurrently, each from its own thread. Don't rely on the identity of the calling thread or
+ * on thread-confined resources such as {@link ThreadLocal} values. Such a thread gets the context class loader of the
+ * thread that called 7-Zip-JBinding.
+ *
  * @author Boris Brodski
  * @since 4.65-1
  */
@@ -16,6 +22,10 @@ public interface ISequentialInStream extends Closeable {
      * This function is allowed to read fewer than the number of remaining bytes in the stream and fewer than
      * <code>data.length</code>. You must call the <code>read()</code> function in a loop if you need an exact amount of
      * data.<br>
+     * <br>
+     * <i>Note:</i> unlike {@link java.io.InputStream#read(byte[])}, the end of the stream is signaled with 0, not with
+     * -1. A negative return value or a value greater than <code>data.length</code> breaks the contract: the current
+     * operation fails with a {@link SevenZipException}.<br>
      * <br>
      * <i>Note:</i> depending on the archive format and the data size this method may be called from different threads.
      * Synchronized implementation may be required.

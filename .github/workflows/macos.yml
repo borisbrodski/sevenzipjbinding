@@ -1,5 +1,11 @@
 name: macOS build & test
 
+# Minimum macOS: Intel (x86_64) OS X 10.10 Yosemite, Apple Silicon (arm64) macOS 11 (its first release).
+# A call newer than the deployment target is a compile error (-Werror=unguarded-availability*), and the
+# verify step below fails on any weak import (= a symbol the oldest supported macOS may lack). 7-Zip's
+# newer time calls have fallbacks for older targets (7zip/CPP/Windows/TimeUtils, FileDir, FileIO).
+# Tested on real OS X 10.10.5 (Mac mini Late 2012) by the local test farm.
+
 # Build THREE macOS platform artifacts on macos-15 (Apple Silicon; macos-14 was retired by GitHub 2026-11):
 #   * AllMac      - one universal (fat: x86_64 + arm64) dylib for every 64-bit Mac. Goes into the
 #                   AllPlatforms bundle; getPlatformBestMatch() picks it as the Mac universal.
@@ -64,7 +70,9 @@ jobs:
           set -eux
           mkdir build-allmac && cd build-allmac
           cmake .. \
-            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_SYSTEM_NAME=Darwin -DAPPLE=TRUE -DSTATIC_BUILD=FALSE -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_SYSTEM_NAME=Darwin -DAPPLE=TRUE -DSTATIC_BUILD=FALSE -DCMAKE_OSX_DEPLOYMENT_TARGET=10.10 \
+            "-DCMAKE_C_FLAGS=-Werror=unguarded-availability -Werror=unguarded-availability-new" \
+            "-DCMAKE_CXX_FLAGS=-Werror=unguarded-availability -Werror=unguarded-availability-new" \
             -DJAVA_SYSTEM=Mac "-DJAVA_ARCH=x86_64;arm64" \
             -DCMAKE_BUILD_TYPE=Release -DJAVA_JDK="$JAVA_HOME"
           make
@@ -88,7 +96,9 @@ jobs:
           set -eux
           mkdir build-thin && cd build-thin
           cmake .. \
-            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_SYSTEM_NAME=Darwin -DAPPLE=TRUE -DSTATIC_BUILD=FALSE -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_SYSTEM_NAME=Darwin -DAPPLE=TRUE -DSTATIC_BUILD=FALSE -DCMAKE_OSX_DEPLOYMENT_TARGET=10.10 \
+            "-DCMAKE_C_FLAGS=-Werror=unguarded-availability -Werror=unguarded-availability-new" \
+            "-DCMAKE_CXX_FLAGS=-Werror=unguarded-availability -Werror=unguarded-availability-new" \
             -DJAVA_SYSTEM=Mac "-DJAVA_ARCH=${{ matrix.test_arch }}" \
             -DCMAKE_BUILD_TYPE=Release -DJAVA_JDK="$JAVA_HOME"
           make
@@ -103,6 +113,19 @@ jobs:
 
       - name: Test thin Mac-${{ matrix.test_arch }} with the ${{ matrix.test_arch }} JVM
         run: cd build-thin && ctest --output-on-failure --repeat until-pass:2
+
+      - name: Verify minimum macOS and no weak imports (both builds)
+        run: |
+          set -eux
+          for lib in build-allmac/jbinding-cpp/lib7-Zip-JBinding.dylib build-thin/jbinding-cpp/lib7-Zip-JBinding.dylib; do
+            for a in $(lipo -archs "$lib"); do
+              echo "== $lib [$a]"
+              otool -arch "$a" -l "$lib" | grep -A4 -E 'LC_VERSION_MIN_MACOSX|LC_BUILD_VERSION' | grep -E 'cmd|version|minos'
+            done
+            # symbols newer than the deployment target are weak-imported; there must be none
+            if nm -m "$lib" | grep '(undefined) weak'; then echo "weak imports found"; exit 1; fi
+          done
+          otool -arch x86_64 -l build-thin/jbinding-cpp/lib7-Zip-JBinding.dylib 2>/dev/null | grep -A3 LC_VERSION_MIN_MACOSX | grep -q 'version 10.10' || test "${{ matrix.test_arch }}" = arm64
 
       # --- Upload: universal from the arm64 leg only; each leg uploads its own thin ---
       - name: Upload AllMac (universal) zip
@@ -176,7 +199,9 @@ jobs:
           set -eux
           mkdir build && cd build
           cmake .. \
-            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_SYSTEM_NAME=Darwin -DAPPLE=TRUE -DSTATIC_BUILD=FALSE -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_SYSTEM_NAME=Darwin -DAPPLE=TRUE -DSTATIC_BUILD=FALSE -DCMAKE_OSX_DEPLOYMENT_TARGET=10.10 \
+            "-DCMAKE_C_FLAGS=-Werror=unguarded-availability -Werror=unguarded-availability-new" \
+            "-DCMAKE_CXX_FLAGS=-Werror=unguarded-availability -Werror=unguarded-availability-new" \
             -DJAVA_SYSTEM=Mac "-DJAVA_ARCH=x86_64;arm64" \
             -DCMAKE_BUILD_TYPE=Release -DJAVA_JDK="$JAVA_HOME"
           make

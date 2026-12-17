@@ -1,6 +1,144 @@
 7-Zip-JBinding ChangeLog
 ========================
 
+Release - 26.06-2.4 (application class loaders: Spring Boot, servlet containers, OSGi)
+
+	* Fixed: JVM abort when 7-Zip-JBinding is loaded by a class loader the
+	  system class loader can't see (servlet containers, Spring Boot fat jars,
+	  OSGi, IDE plug-ins; issues #7, #15, #35). 7-Zip's own encoder and decoder
+	  threads have no Java frames, so a JNI class lookup on them went through
+	  the system class loader, failed and aborted the JVM ("Class
+	  net/sf/sevenzipjbinding/IInStream not found", "Error finding class
+	  'net/sf/sevenzipjbinding/ExtractOperationResult'"). Hit by 7z compression
+	  with default settings from about 1 MB of data and by extraction of 7z
+	  archives with several LZMA2 blocks. All Java classes the native code uses
+	  are now resolved once at initialization, on the Java thread; a lookup that
+	  still fails falls back to the binding's own class loader.
+	  https://github.com/borisbrodski/sevenzipjbinding/issues/35
+
+	* Fixed: the threads 7-Zip creates had no context class loader (null), so
+	  user callbacks and streams running on them couldn't resolve classes or
+	  resources through it. They now get the context class loader of the thread
+	  that called 7-Zip-JBinding (open, extract, update).
+
+	* Fixed: creating or updating a 7z, zip or tar archive into a plain
+	  ISequentialOutStream (no seek) aborted the JVM ("Method not found:
+	  seek()"), because every output stream was handed to 7-Zip as seekable.
+	  Only an IOutStream is seekable now: zip, tar, gzip, bzip2 and xz are
+	  written sequentially; 7z and zip with level 0 (stored) throw a
+	  SevenZipException that names the requirement.
+
+	* Fixed: JVM crash (SIGSEGV in CrcUpdate) when ISequentialInStream.read()
+	  or IInStream.read() returned -1 at the end of the stream, like
+	  java.io.InputStream does, instead of the documented 0 (issue #103). The
+	  native layer used the returned value unchecked as the number of bytes in
+	  7-Zip's buffer. A value below 0 or above data.length now ends the
+	  operation with a SevenZipException that states the contract.
+	  Regression test: InStreamReadContractTest.
+	  https://github.com/borisbrodski/sevenzipjbinding/issues/103
+
+	* Fixed: JVM crash (SIGSEGV, "double free or corruption") when several
+	  threads used one archive at the same time, for example a Swing renderer
+	  reading item properties while another thread extracted or closed the
+	  archive (issues #70, #62). Two causes: every native call did AddRef()/
+	  Release() on 7-Zip's non-atomic reference count, so concurrent calls lost
+	  updates and the archive handler was deleted while in use; and close()
+	  released the native session under a call still running on another thread.
+	  The native library now builds with 7-Zip's atomic reference counts
+	  (Z7_COM_USE_ATOMIC), and IInArchive/IOutArchive serialize close() against
+	  running calls: close() waits for them, later calls throw
+	  SevenZipException("InArchive closed"), and close() from a callback of the
+	  same archive throws instead of deadlocking.
+	  https://github.com/borisbrodski/sevenzipjbinding/issues/70
+
+	* Changed: the macOS library runs on older Macs again. The Intel
+	  (x86_64) library needs OS X 10.10 Yosemite or newer, the Apple Silicon
+	  (arm64) library macOS 11 or newer; 23.01-2.2 and 26.06-2.3 needed
+	  macOS 14 for both. 7-Zip calls that are newer than OS X 10.10
+	  (timespec_get, clock_gettime, futimens, utimensat) fall back to
+	  gettimeofday, utimes and lutimes on older systems. The macOS build now
+	  fails on any call newer than the minimum and on weak imports. Tested on
+	  OS X 10.10.5 (Mac mini Late 2012) and macOS 15.
+
+	* New: IInArchive.setThreadCount(int) limits the threads 7-Zip uses to
+	  extract, like IOutFeatureSetMultithreading.setThreadCount() for
+	  compression (issue #102). 7-Zip decodes multi-block LZMA2 (7z, xz) on
+	  its own threads and runs the coders of 7z folders with a filter (BCJ,
+	  BCJ2) in its multi-thread mixer; the extraction callbacks and the
+	  archive stream are called from there. With 1 every callback runs on the
+	  thread that called extract() (MT=1, and for 7z also MTF=off). In 7z the
+	  count is shared with compression: a connected out-archive without its
+	  own thread count uses it; one with its own doesn't change the count of
+	  later extractions. Formats without a thread count ignore it.
+	  https://github.com/borisbrodski/sevenzipjbinding/issues/102
+
+	* New: IOutFeatureSetDictionarySize - set the dictionary size of 7z
+	  archives (IOutCreateArchive7z, IOutUpdateArchive7z) independently of the
+	  compression level: less memory for compression and extraction, and with
+	  LZMA2 more blocks for the parallel compression of one large file (issue
+	  #61, pull request #101 by drakeet). Sent as the "0d" property together
+	  with the other output properties; ignored with level 0 (Copy).
+
+	* Fixed: an archive object that created an archive with some properties and
+	  a second one with all of them back to the defaults (setSolid(false), then
+	  setSolid(true)) kept the settings of the first archive, because the
+	  property list was only sent to 7-Zip when at least one property was set
+	  (pull request #101 by drakeet).
+
+	* Fixed: archive format autodetection now tries UDF before ISO, as 7-Zip
+	  does. A hybrid ISO-9660/UDF image (genisoimage -udf, the usual way to put
+	  files of 4 GiB and more on a DVD image) was opened as ISO, whose directory
+	  records store 32-bit sizes only: a 4.00 GB file appeared as 8 MB (issue
+	  #55). Such images now open as UDF with the real sizes; ArchiveFormat.ISO
+	  still opens them as ISO on request.
+
+	* New: PropID.PATH_BYTES - the stored bytes of a Zip item name, undecoded,
+	  as byte[]. Zip archives from older tools store names in a legacy code page
+	  (GBK, Shift_JIS, CP437, ...) without saying so and PATH comes back
+	  garbled; the caller can now decode the bytes with the right charset
+	  (issue #56, based on pull request #36 by Ethan Roseman). Other formats
+	  return null.
+
+	* New: net.sf.sevenzipjbinding.util.ItemType classifies an item as regular
+	  file, directory, symbolic link, hard link, reparse point, device, fifo or
+	  socket from IS_FOLDER, SYM_LINK, HARD_LINK, POSIX_ATTRIB and ATTRIBUTES,
+	  with the bit constants in UnixMode and WindowsAttributes; the
+	  ExtractToFolder example uses it instead of hex literals (issue #91).
+
+	* New: IReusableBufferOutStream - an output stream that receives every chunk
+	  in one reused byte[] with offset and length, instead of a new array per
+	  chunk (issue #69). Opt-in: implement it instead of ISequentialOutStream.
+	  The native wrapper also checks the result of NewByteArray and reports a
+	  non-positive write() result before touching the processed size.
+
+	* License: the Java part (sevenzipjbinding.jar) has an additional
+	  permission to the LGPL, LGPL-Java-Exception.txt: it may be compiled into
+	  an application's classes.dex (Android), a shrunk or shaded jar or a
+	  GraalVM native image without having to stay replaceable there. The
+	  native library and the 7-Zip engine keep their licenses (issue #73).
+
+	* Security: SECURITY.md lists the supported releases and the 7-Zip
+	  vulnerabilities affecting 23.01-2.x and 16.02-2.01, and how to report
+	  (issue #97); README points to it.
+
+	* Website: astro 7.3.3 -> 7.4.7 (dependabot, pull request #100), which
+	  closes two advisories of the site generator; building the site needs
+	  Node.js 22.23.4 or newer (website/package.json pins it for volta).
+
+	* Docs: the callback and stream interfaces now document that 7-Zip may call
+	  them on its own worker threads and which context class loader they see.
+	  IOutUpdateArchive.updateItems() documents that 7z stores the items of the
+	  updated archive in a different order than the indices passed (unchanged
+	  items keep their old solid blocks, re-compressed ones follow), so results
+	  have to be matched by path.
+
+	* Tests: new Spring Boot test project (test/spring-boot-test, Gradle, Spring
+	  Boot 4) built against the jars of the current build. Its packaged jar
+	  loads the binding through Spring Boot's own class loader and creates,
+	  extracts and updates 7z and zip archives with callbacks that resolve
+	  Spring and application classes, use ServiceLoader and call Spring beans
+	  from 7-Zip's threads. Run on the build host once per test campaign.
+
 Release - 26.06-2.3 (engine upgrade to 7-Zip 26.06)
 
 	* Upgraded the bundled 7-Zip engine 23.01 -> 26.06 (released 2026-11-06)

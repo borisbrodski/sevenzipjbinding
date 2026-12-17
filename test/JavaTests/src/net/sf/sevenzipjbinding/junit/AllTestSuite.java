@@ -22,6 +22,7 @@ import net.sf.sevenzipjbinding.junit.common.JUnitInitializationTest;
 import net.sf.sevenzipjbinding.junit.common.TestBaseTest;
 import net.sf.sevenzipjbinding.junit.compression.CompressExceptionGetConnectedArchiveTest;
 import net.sf.sevenzipjbinding.junit.compression.CompressExceptionGetItemInformationTest;
+import net.sf.sevenzipjbinding.junit.compression.CompressSequentialOutStreamTest;
 import net.sf.sevenzipjbinding.junit.compression.CompressFeatureSetLevel;
 import net.sf.sevenzipjbinding.junit.compression.CompressFeatureSetLevelRatioImpact;
 import net.sf.sevenzipjbinding.junit.compression.CompressFeatureCombinations7zTest;
@@ -87,6 +88,7 @@ import net.sf.sevenzipjbinding.junit.compression.UpdateSingleFileNonGenericXzTes
 import net.sf.sevenzipjbinding.junit.compression.UpdateSingleFileNonGenericGZipTest;
 import net.sf.sevenzipjbinding.junit.compression.UpdateSingleFileNonGenericTarTest;
 import net.sf.sevenzipjbinding.junit.compression.UpdateSingleFileNonGenericZipTest;
+import net.sf.sevenzipjbinding.junit.encoding.PathBytesTest;
 import net.sf.sevenzipjbinding.junit.encoding.UnicodeFilenamesInArchive;
 import net.sf.sevenzipjbinding.junit.initialization.InitializationCopyFailureTest;
 import net.sf.sevenzipjbinding.junit.initialization.InitializationRestoresBrokenArtifactsTest;
@@ -99,7 +101,14 @@ import net.sf.sevenzipjbinding.junit.jbindingtools.JBindingTest;
 import net.sf.sevenzipjbinding.junit.jnitools.JNIToolsTest;
 import net.sf.sevenzipjbinding.junit.jnitools.ParamSpecTest;
 import net.sf.sevenzipjbinding.junit.misc.ArchiveWithTwoPasswordsTest;
+import net.sf.sevenzipjbinding.junit.misc.AutodetectFormatOrderTest;
+import net.sf.sevenzipjbinding.junit.misc.ClassLoaderIsolationTest;
+import net.sf.sevenzipjbinding.junit.misc.ConcurrentCloseTest;
+import net.sf.sevenzipjbinding.junit.misc.ExtractThreadCountTest;
+import net.sf.sevenzipjbinding.junit.misc.InStreamReadContractTest;
+import net.sf.sevenzipjbinding.junit.misc.ItemTypeTest;
 import net.sf.sevenzipjbinding.junit.misc.JniReferencesTest;
+import net.sf.sevenzipjbinding.junit.misc.ReusableBufferOutStreamTest;
 import net.sf.sevenzipjbinding.junit.misc.NativeLibraryExportsTest;
 import net.sf.sevenzipjbinding.junit.misc.PropertyIdsTest;
 import net.sf.sevenzipjbinding.junit.misc.ByteArrayStreamTest.ByteArrayStreamTestWithBufferLength1;
@@ -264,6 +273,7 @@ public class AllTestSuite extends TestSuite {
 
     static Class<?>[] encodingArchiveTests = { //
             /*    */UnicodeFilenamesInArchive.class, //
+            PathBytesTest.class, //
     };
 
     static Class<?>[] bugArchiveTests = { //
@@ -429,6 +439,7 @@ public class AllTestSuite extends TestSuite {
     };
     static Class<?>[] compressionTests = { //
             CompressExceptionGetItemInformationTest.class, //
+            CompressSequentialOutStreamTest.class, //
             CompressExceptionGetConnectedArchiveTest.class, //
 
             TraceCompressionTest.class, //
@@ -509,6 +520,13 @@ public class AllTestSuite extends TestSuite {
             InitializationCopyFailureTest.class, //
             NativeLibraryExportsTest.class, //
             JniReferencesTest.class, //
+            ClassLoaderIsolationTest.class, //
+            ConcurrentCloseTest.class, //
+            ExtractThreadCountTest.class, //
+            InStreamReadContractTest.class, //
+            AutodetectFormatOrderTest.class, //
+            ItemTypeTest.class, //
+            ReusableBufferOutStreamTest.class, //
     };
     static Class<?>[] initStdTests = { //
     /*    */StandardInitializationTest.class, //

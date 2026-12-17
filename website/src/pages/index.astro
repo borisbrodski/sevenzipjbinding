@@ -13,7 +13,7 @@ try (IInArchive archive = SevenZip.openInArchive(null, // autodetect format
     }
 }`;
 
-const V = '26.06-2.3';
+const V = '26.06-2.4';
 const G = 'net.sf.sevenzipjbinding';
 const gradleKts = `implementation("${G}:sevenzipjbinding:${V}")
 implementation("${G}:sevenzipjbinding-all-platforms:${V}")`;
@@ -27,12 +27,12 @@ const javaExampleHtml = await highlightJava(javaExample);
 const mavenDep = `<dependency>
     <groupId>net.sf.sevenzipjbinding</groupId>
     <artifactId>sevenzipjbinding</artifactId>
-    <version>26.06-2.3</version>
+    <version>26.06-2.4</version>
 </dependency>
 <dependency>
     <groupId>net.sf.sevenzipjbinding</groupId>
     <artifactId>sevenzipjbinding-all-platforms</artifactId>
-    <version>26.06-2.3</version>
+    <version>26.06-2.4</version>
 </dependency>`;
 ---
 <Base title="7-Zip-JBinding — the 7-Zip archive engine for Java">
@@ -43,9 +43,10 @@ const mavenDep = `<dependency>
     <div class="container hero-grid">
       <div class="hero-copy">
         <div class="badges">
-          <span class="badge"><span class="dot"></span> v26.06-2.3 · all platforms green</span>
-          <span class="badge">LGPL-2.1</span>
+          <span class="badge"><span class="dot"></span> v26.06-2.4 · all platforms green</span>
+          <span class="badge">LGPL-2.1 + Java linking exception</span>
           <span class="badge warm">Java 8+</span>
+          <span class="badge">Spring Boot · servlet containers · OSGi</span>
         </div>
         <h1>The 7-Zip engine,<br /><span class="brand-text">bound to Java.</span></h1>
         <p class="hero-sub">
@@ -64,7 +65,7 @@ const mavenDep = `<dependency>
         </div>
         <div class="hero-facts">
           <div><b>15</b><span>platform builds</span></div>
-          <div><b>8915</b><span>JUnit tests</span></div>
+          <div><b>9240</b><span>JUnit tests</span></div>
           <div><b>26.06</b><span>7-Zip engine</span></div>
           <div><b>2007</b><span>maintained since</span></div>
         </div>
@@ -88,22 +89,29 @@ const mavenDep = `<dependency>
       <div class="grid3">
         <div class="card"><h3><span class="ico">📦</span>20+ formats, one API</h3>
           <p>7z, ZIP, RAR/RAR5, TAR, GZip, BZip2, XZ, ISO, CAB, NTFS, … — with archive-format
-          auto-detection, password support and multi-volume archives.</p></div>
+          auto-detection, password support and multi-volume archives. Item kinds (file, directory,
+          link, device) and raw Zip name bytes for legacy code pages come as plain Java API.</p></div>
         <div class="card"><h3><span class="ico">⚡</span>Native performance</h3>
           <p>The original 7-Zip 26.06 C/C++ engine, running in-process. Stream-based:
-          extract from and compress to memory, files or your own I/O callbacks.</p></div>
+          extract from and compress to memory, files or your own I/O callbacks, with an opt-in
+          reused output buffer instead of a new byte[] per chunk.</p></div>
         <div class="card"><h3><span class="ico">🗜️</span>Create &amp; update archives</h3>
           <p>Write 7z, ZIP, TAR, GZip, BZip2 and XZ. Update existing archives in place —
-          add, replace and remove items without repacking everything.</p></div>
+          add, replace and remove items without repacking everything. Tune 7z: level, solid
+          blocks, threads, header encryption and the dictionary size for
+          low-memory compression.</p></div>
         <div class="card"><h3><span class="ico warm">☕</span>One jar, every platform</h3>
           <p>Windows (x86, x64 &amp; ARM64), Linux (glibc &amp; musl/Alpine, x86 &amp; ARM v5–v8), macOS
-          (Intel, Apple Silicon, or a universal AllMac binary) and FreeBSD (amd64). Runtime auto-detection picks the right
-          native library.</p></div>
+          (Intel from OS X 10.10, Apple Silicon, or a universal AllMac binary) and FreeBSD (amd64). Runtime auto-detection picks the right
+          native library. Runs inside Spring Boot fat jars, servlet containers (Tomcat, Jetty), OSGi
+          bundles and IDE plug-ins: 7-Zip's worker threads see your class loader. Concurrent use
+          no longer crashes the JVM: other threads may read item properties and <code>close()</code> waits
+          for running calls — extract from one thread per archive.</p></div>
         <div class="card"><h3><span class="ico">🔒</span>Encryption support</h3>
           <p>Open and create password-protected archives, including 7z header encryption
           and encrypted RAR5 archives.</p></div>
         <div class="card"><h3><span class="ico">✅</span>Tested like it matters</h3>
-          <p>8915 JUnit tests, run on every supported platform — real VMs, real ARM
+          <p>9240 JUnit tests, run on every supported platform — real VMs, real ARM
           hardware, both with the per-platform jar and the all-platforms jar.</p></div>
       </div>
     </div>
@@ -152,6 +160,12 @@ const mavenDep = `<dependency>
         <code>IInStream</code> serves the engine's reads via HTTP range requests, downloading
         megabytes instead of gigabytes. <a href="/snippets/">See the snippets →</a>
       </p>
+      <p class="cap-example">
+        <b>Stream contract:</b> unlike <code>java.io.InputStream</code>, <code>read(byte[])</code> returns
+        <b>0</b> at the end of the stream, never -1; <code>write(byte[])</code> returns the number of bytes it
+        consumed, 1 to <code>data.length</code>. Callbacks may run on 7-Zip's own worker threads —
+        <code>IInArchive.setThreadCount(1)</code> keeps every extraction callback on the calling thread.
+      </p>
     </div>
   </section>
 
@@ -161,7 +175,7 @@ const mavenDep = `<dependency>
   <section class="section" id="quickstart">
     <div class="container">
       <div class="kicker">Quick start</div>
-      <h2>Two dependencies. Five lines of code.</h2>
+      <h2>Two dependencies. A few lines of code.</h2>
       <p class="lead">Add the API jar and the native-libraries jar from Maven Central.
         The right native library is detected and loaded at runtime.</p>
       <div class="grid2">
@@ -217,12 +231,14 @@ const mavenDep = `<dependency>
         <div class="plat"><b>Windows</b><span>x86 · amd64 · arm64</span></div>
         <div class="plat"><b>Linux (glibc)</b><span>i386 · amd64 · ARM v5/v6/v7 · ARM64</span></div>
         <div class="plat"><b>Linux (musl / Alpine)</b><span>amd64 · ARMv7 · ARM64</span></div>
-        <div class="plat"><b>macOS</b><span>Intel · Apple Silicon · universal (AllMac)</span></div>
+        <div class="plat"><b>macOS</b><span>Intel (OS X 10.10+) · Apple Silicon (11+) · universal (AllMac)</span></div>
         <div class="plat"><b>FreeBSD</b><span>amd64</span></div>
       </div>
       <div class="plat-note">
         <span class="badge"><span class="dot"></span> every build: 18/18 test bundles green</span>
         <span class="badge">runtime detection: OS · arch · ARM level · glibc/musl</span>
+        <span class="badge">application class loaders: Spring Boot · Tomcat/Jetty · OSGi · IDE plug-ins</span>
+        <span class="badge">thread-safe close(): no JVM crash on concurrent use</span>
       </div>
     </div>
   </section>
@@ -235,15 +251,19 @@ const mavenDep = `<dependency>
       <div class="release-strip card">
         <div>
           <div class="kicker" style="margin-bottom:4px">Latest release</div>
-          <h3 style="font-size:1.3rem; margin:0 0 6px">26.06-2.3 <span class="rel-date">· November 2026</span></h3>
-          <p style="margin:0">7-Zip engine 26.06 (up from 23.01) · resolves CVE-2024-11477 · Windows on Arm (arm64)
-            · FreeBSD (amd64) · per-architecture macOS artifacts (<code>-all-mac</code> replaces <code>-mac</code>)
-            · new <a href="/masterclass/">Extraction masterclass</a></p>
+          <h3 style="font-size:1.3rem; margin:0 0 6px">26.06-2.4 <span class="rel-date">· December 2026</span></h3>
+          <p style="margin:0">Spring Boot fat jars, servlet containers &amp; OSGi: no more JVM abort under application
+            class loaders · concurrent property reads and <code>close()</code> no longer crash the JVM
+            · <code>IInArchive.setThreadCount()</code> for extraction · 7z dictionary size
+            · <code>ItemType</code> &amp; raw Zip name bytes · reusable output buffer
+            · macOS back to OS X 10.10 (Intel) / macOS 11 (Apple Silicon)
+            · LGPL linking exception for Android dex, shaded jars and GraalVM native images
+            · <a href="https://github.com/borisbrodski/sevenzipjbinding/blob/master/ReleaseNotes.txt">known issues</a></p>
         </div>
         <div class="release-cta">
           <div class="release-actions">
             <a class="btn btn-primary" href="https://github.com/borisbrodski/sevenzipjbinding/releases/latest">Download</a>
-            <a class="btn btn-ghost" href="https://github.com/borisbrodski/sevenzipjbinding/blob/master/ChangeLog">Release notes</a>
+            <a class="btn btn-ghost" href="https://github.com/borisbrodski/sevenzipjbinding/blob/master/ReleaseNotes.txt">Release notes</a>
           </div>
           <div class="release-alt">Also on <a href="https://sourceforge.net/projects/sevenzipjbind/files/7-Zip-JBinding/">SourceForge</a> (mirror)</div>
         </div>
@@ -253,8 +273,10 @@ const mavenDep = `<dependency>
         <div>
           <b>CVE-2024-11477 resolved</b> (7-Zip Zstandard decompression, HIGH). Fixed as of
           <b>26.06-2.3</b>: the bundled 7-Zip engine now postdates the upstream fix released in
-          7-Zip&nbsp;24.07. No known security issues in the current release.
-          <a href="https://github.com/borisbrodski/sevenzipjbinding/issues/72">Details: issue #72</a>.
+          7-Zip&nbsp;24.07. No known security issues in the current release; older releases bundle
+          vulnerable 7-Zip engines — see the <a href="https://github.com/borisbrodski/sevenzipjbinding/blob/master/SECURITY.md">security policy</a>
+          (<a href="https://github.com/borisbrodski/sevenzipjbinding/issues/72">issue #72</a>). Other known issues are listed in the
+          <a href="https://github.com/borisbrodski/sevenzipjbinding/blob/master/ReleaseNotes.txt">release notes</a>.
         </div>
       </div>
     </div>

@@ -41,9 +41,13 @@ and abort at any time.
 - **One jar, every platform** — Windows (x86, x64 **and** ARM64), Linux (glibc **and** musl/Alpine,
   x86 **and** ARM v5–v8), macOS (Intel + Apple Silicon) **and** FreeBSD (amd64). The `-all-platforms`
   jar **auto‑detects** the OS, architecture, ARM level, and glibc‑vs‑musl at runtime.
+- **Runs inside your platform** — Spring Boot fat jars, servlet containers (Tomcat, Jetty, …), OSGi
+  bundles, IDE plug‑ins and other hosts with their own class loaders. 7‑Zip's worker threads resolve
+  your classes and see your context class loader, so callbacks can use `ServiceLoader`, Spring beans
+  or OSGi services (since `26.06‑2.4`).
 - **Two APIs** — a beginner‑friendly *simple* interface and a full‑power *standard* interface.
 - **Encryption** — open and create password‑protected archives, including 7z encrypted headers.
-- **Battle‑tested** — maintained since 2007, exercised by ~8900 JUnit tests on every supported
+- **Battle‑tested** — maintained since 2007, exercised by over 9,200 JUnit tests on every supported
   platform (real VMs and real ARM hardware).
 
 ## 📦 Supported formats
@@ -68,34 +72,34 @@ Plus archive‑format **auto‑detection**, **password‑protected** archives, a
 | **Windows** | x86 · x64 · ARM64 |
 | **Linux** (glibc) | i386 · amd64 · ARMv5 · ARMv6 · ARMv7 · ARM64 |
 | **Linux** (musl / Alpine) | amd64 · ARMv7 · ARM64 |
-| **macOS** | Intel (x86_64) · Apple Silicon (arm64) · universal (AllMac, both in one dylib) |
+| **macOS** | Intel (x86_64, OS X 10.10+) · Apple Silicon (arm64, macOS 11+) · universal (AllMac, both in one dylib) |
 | **FreeBSD** | amd64 |
 
 The right native library is selected automatically at runtime.
 
 ## 🚀 Install
 
-Current version: **`26.06-2.3`** (7‑Zip engine 26.06).
+Current version: **`26.06-2.4`** (7‑Zip engine 26.06).
 
 **Maven**
 ```xml
 <dependency>
     <groupId>net.sf.sevenzipjbinding</groupId>
     <artifactId>sevenzipjbinding</artifactId>
-    <version>26.06-2.3</version>
+    <version>26.06-2.4</version>
 </dependency>
 <!-- native libraries for all platforms (auto-detected at runtime) -->
 <dependency>
     <groupId>net.sf.sevenzipjbinding</groupId>
     <artifactId>sevenzipjbinding-all-platforms</artifactId>
-    <version>26.06-2.3</version>
+    <version>26.06-2.4</version>
 </dependency>
 ```
 
 **Gradle**
 ```groovy
-implementation 'net.sf.sevenzipjbinding:sevenzipjbinding:26.06-2.3'
-implementation 'net.sf.sevenzipjbinding:sevenzipjbinding-all-platforms:26.06-2.3'
+implementation 'net.sf.sevenzipjbinding:sevenzipjbinding:26.06-2.4'
+implementation 'net.sf.sevenzipjbinding:sevenzipjbinding-all-platforms:26.06-2.4'
 ```
 
 > 💡 `-all-platforms` bundles every native (largest, works everywhere). To keep your artifact small,
@@ -143,14 +147,20 @@ and in‑memory round‑trips are on the site:
 ## ✅ Requirements
 
 - **Java 8 or newer** at runtime.
+- **macOS:** OS X 10.10 Yosemite or newer on Intel, macOS 11 or newer on Apple Silicon.
 - No external tools — the native 7‑Zip engine is bundled in the platform jar.
 
 ## 🔒 Security
 
-No known security issues in the current release. **CVE‑2024‑11477** (7‑Zip Zstandard decompression,
-severity HIGH, CVSS 7.8), which affected the 23.01‑2.x releases, is **resolved as of `26.06‑2.3`**: the
-bundled 7‑Zip engine now postdates the upstream fix released in 7‑Zip 24.07
-([#72](https://github.com/borisbrodski/sevenzipjbinding/issues/72)).
+No known security issues in the current release (other known issues: see the
+[release notes](ReleaseNotes.txt)). **Only the `26.06‑2.x` releases are supported.**
+Every earlier release bundles an outdated 7‑Zip engine with known vulnerabilities and must not be used
+on untrusted archives: `23.01‑2.x` (7‑Zip 23.01) is affected by **CVE‑2024‑11477** (Zstandard, CVSS 7.8,
+[#72](https://github.com/borisbrodski/sevenzipjbinding/issues/72)), CVE‑2026‑14266 (XZ) and the other
+7‑Zip fixes up to 26.06; `16.02‑2.01` and older (7‑Zip 16.02, 2016) additionally by the RAR, Zip, 7z and
+SquashFS decoder issues fixed in 7‑Zip 16.03 to 23.01
+([#97](https://github.com/borisbrodski/sevenzipjbinding/issues/97)). The complete list and how to report
+a vulnerability: [SECURITY.md](SECURITY.md).
 
 ## 🔧 Build from source
 
@@ -182,6 +192,11 @@ The 7‑Zip RAR decompression code additionally carries the **unRAR license rest
 be used to develop a program that recreates the RAR compression algorithm), and a few engine files
 (Zstandard and LZFSE decoders, xxHash) are under BSD licenses.
 See [`COPYING`](COPYING), [`LGPL`](LGPL) and [`License.txt`](License.txt) (the 7‑Zip engine license).
+
+**Android, shrunk and shaded builds:** the Java part (`sevenzipjbinding.jar`) carries an additional
+permission, [`LGPL-Java-Exception.txt`](LGPL-Java-Exception.txt): you may compile it into your app's
+`classes.dex`, an R8/ProGuard-shrunk or shaded jar or a GraalVM native image without having to make it
+replaceable there. The native library stays under the plain LGPL terms above.
 
 ## 🙏 Acknowledgements
 

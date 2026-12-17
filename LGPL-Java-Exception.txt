@@ -1,0 +1,58 @@
+7-Zip-JBinding - Java linking exception to the GNU LGPL
+=======================================================
+
+Scope
+-----
+
+This exception applies only to the Java part of 7-Zip-JBinding: the classes in
+the package net.sf.sevenzipjbinding and its sub-packages (sources in
+jbinding-java/, shipped as sevenzipjbinding.jar and in the Maven artifact
+net.sf.sevenzipjbinding:sevenzipjbinding).
+
+It does NOT apply to the native library (lib7-Zip-JBinding, 7-Zip-JBinding.dll
+and the platform jars that contain it). The native library includes the 7-Zip
+engine by Igor Pavlov and stays under the terms in License.txt: GNU LGPL with
+the unRAR license restriction and BSD-licensed parts. It is a separate shared
+library that can be replaced, as the LGPL requires.
+
+The Java part is licensed under the GNU Lesser General Public License, version
+2.1 or (at your option) any later version (see LGPL), with the following
+additional permission.
+
+Additional permission
+---------------------
+
+As a special exception, the copyright holders of the Java part of
+7-Zip-JBinding give you permission to combine the Java part with your own code
+into one program, to convert the result into any other form - for example
+Android DEX files (classes.dex) inside an APK or Android App Bundle, a jar
+shrunk or obfuscated by R8 or ProGuard, a shaded or "fat" jar, or a GraalVM
+native image - and to distribute that program under terms of your choice,
+without having to make it possible for users to modify the Java part of
+7-Zip-JBinding and to replace or relink it inside your program.
+
+This permission does not remove any other LGPL condition, in particular:
+
+  * Notice: your program or its documentation must state that it uses
+    7-Zip-JBinding, that 7-Zip-JBinding is licensed under the GNU LGPL with
+    this exception, and where its source code is available
+    (https://github.com/borisbrodski/sevenzipjbinding).
+
+  * Changes to 7-Zip-JBinding itself: if you modify the Java part, your
+    modified version of the Java part stays under the LGPL, and you must
+    make its source code available as the LGPL requires. Your own code that
+    only uses 7-Zip-JBinding through its public API is not a modification.
+
+If you modify the Java part, you may extend this exception to your version,
+but you are not obliged to. If you do not wish to do so, delete this exception
+statement from your version.
+
+Granted by
+----------
+
+Boris Brodski, author and copyright holder of the Java part, on 2026-12-09.
+
+Other contributors to the Java part are named in the git history of
+jbinding-java/. Their changes are covered as far as they have agreed to this
+exception; agreements are recorded in
+https://github.com/borisbrodski/sevenzipjbinding/issues/73

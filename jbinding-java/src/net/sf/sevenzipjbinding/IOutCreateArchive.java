@@ -1,6 +1,7 @@
 package net.sf.sevenzipjbinding;
 
 import java.io.Closeable;
+import java.io.IOException;
 
 /**
  * The central interface to create new archives. To update an existing archive open it first and then use
@@ -55,6 +56,17 @@ import java.io.Closeable;
  *
  */
 public interface IOutCreateArchive<T extends IOutItemBase> extends IOutArchiveBase, Closeable {
+    /**
+     * Close the archive and free the native resources. Afterwards every other method throws a
+     * {@link SevenZipException} ("OutArchive closed"). If another thread is still inside
+     * {@link #createArchive(ISequentialOutStream, int, IOutCreateCallback)}, <code>close()</code> waits for it to
+     * return. <code>close()</code> must not be called from a callback of this archive (on the thread running the
+     * creation): it throws a {@link SevenZipException} instead of deadlocking.
+     *
+     * @throws IOException
+     *             7-Zip or 7-Zip-JBinding error occurs (a {@link SevenZipException})
+     */
+    public void close() throws IOException;
 
     /**
      * Create new archive. To update an existing archive open it first and then use
@@ -63,12 +75,13 @@ public interface IOutCreateArchive<T extends IOutItemBase> extends IOutArchiveBa
      * The <code>outCreateCallback</code> is designed to provide necessary information about new archive items and to
      * receive information about the progress of the operation.<br>
      * <br>
-     * <i>Note:</i> the 7z and Zip formats require a seekable {@link IOutStream} (instead of an
-     * {@link ISequentialOutStream}) to be passed.
+     * <i>Note:</i> the 7z format requires a seekable {@link IOutStream} (instead of a plain
+     * {@link ISequentialOutStream}) and reports a {@link SevenZipException} otherwise. Zip, Tar, GZip, BZip2 and XZ
+     * are written sequentially if the stream isn't an {@link IOutStream}.
      *
      * @param outStream
      *            output stream to receive the new archive. An implementation of the {@link IOutStream} interface is
-     *            required for some archive formats.
+     *            required for the 7z format.
      * @param numberOfItems
      *            number of items in the new archive
      * @param outCreateCallback

@@ -1,5 +1,8 @@
 package net.sf.sevenzipjbinding.impl;
 
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+
 import net.sf.sevenzipjbinding.ArchiveFormat;
 import net.sf.sevenzipjbinding.ExtractAskMode;
 import net.sf.sevenzipjbinding.ExtractOperationResult;
@@ -109,25 +112,70 @@ public final class InArchiveImpl implements IInArchive {
     private int numberOfItems = -1;
 
     private ArchiveFormat archiveFormat;
-    private boolean closed;
+
+    /**
+     * Thread count for extraction, see {@link #setThreadCount(int)}. Sent to 7-Zip lazily, right before an extraction,
+     * because 7-Zip keeps one property set per archive object that the connected out-archive replaces before every
+     * update.
+     */
+    private volatile int threadCount = -1;
+
+    /**
+     * Marker for {@link #appliedThreadCount}: the property set 7-Zip currently holds may contain a thread count this
+     * in-archive didn't send (the connected out-archive sent one).
+     */
+    static final int THREAD_COUNT_UNKNOWN = Integer.MIN_VALUE;
+
+    /**
+     * Thread count in the property set 7-Zip currently holds: <code>-1</code> none (7-Zip default), or
+     * {@link #THREAD_COUNT_UNKNOWN}. Guarded by {@link #threadCountLock}.
+     */
+    private int appliedThreadCount = -1;
+    private final Object threadCountLock = new Object();
+
+    /**
+     * Serializes {@link #close()} against the native calls: every method calling into 7-Zip holds the read lock,
+     * <code>close()</code> takes the write lock and so waits for calls running on other threads. Reentrant: callbacks
+     * running on the calling thread may use the archive. Shared with the connected {@link OutArchiveImpl}.
+     */
+    private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
+    private boolean closed; // Guarded by lock
 
     /**
      * {@inheritDoc}
      */
     public void extract(int[] indices, boolean testMode, IArchiveExtractCallback extractCallback)
             throws SevenZipException {
-        ensureOpened();
-        nativeExtract(indices, testMode, extractCallback);
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            applyThreadCount();
+            nativeExtract(indices, testMode, extractCallback);
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     /**
      * {@inheritDoc}
      */
     public ExtractOperationResult extractSlow(int index, ISequentialOutStream outStream) throws SevenZipException {
-        ensureOpened();
-        ExtractSlowCallback extractCallback = new ExtractSlowCallback(outStream);
-        nativeExtract(new int[] { index }, false, extractCallback);
-        return extractCallback.getExtractOperationResult();
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            applyThreadCount();
+            ExtractSlowCallback extractCallback = new ExtractSlowCallback(outStream);
+            nativeExtract(new int[] { index }, false, extractCallback);
+            return extractCallback.getExtractOperationResult();
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     /**
@@ -136,14 +184,76 @@ public final class InArchiveImpl implements IInArchive {
 
     public ExtractOperationResult extractSlow(int index, ISequentialOutStream outStream, String password)
             throws SevenZipException {
-        ensureOpened();
-        ExtractSlowCryptoCallback extractCallback = new ExtractSlowCryptoCallback(outStream, password);
-        nativeExtract(new int[] { index }, false, extractCallback);
-        return extractCallback.getExtractOperationResult();
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            applyThreadCount();
+            ExtractSlowCryptoCallback extractCallback = new ExtractSlowCryptoCallback(outStream, password);
+            nativeExtract(new int[] { index }, false, extractCallback);
+            return extractCallback.getExtractOperationResult();
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     private native void nativeExtract(int[] indices, boolean testMode, IArchiveExtractCallback extractCallback)
             throws SevenZipException;
+
+    /**
+     * {@inheritDoc}
+     */
+    public void setThreadCount(int threadCount) throws SevenZipException {
+        if (threadCount < -1) {
+            throw new IllegalArgumentException(
+                    "Thread count must be -1 (default), 0 (all processors) or positive: " + threadCount);
+        }
+        lockForCall();
+        this.threadCount = threadCount;
+        unlockAfterCall(null);
+    }
+
+    int getThreadCount() {
+        return threadCount;
+    }
+
+    /**
+     * Send the extraction thread count to 7-Zip if the property set it holds has a different one. Called with the read
+     * lock held, right before each extraction.
+     */
+    private void applyThreadCount() throws SevenZipException {
+        synchronized (threadCountLock) {
+            int count = threadCount;
+            if (count == appliedThreadCount) {
+                return;
+            }
+            // 7-Zip resets its property set before it parses the new one, so even a failing call replaces it
+            appliedThreadCount = count;
+            nativeSetThreadCount(count, archiveFormat == ArchiveFormat.SEVEN_ZIP);
+        }
+    }
+
+    /**
+     * Called by the connected out-archive after it sent its property set to 7-Zip.
+     *
+     * @param sentThreadCount
+     *            thread count of that set, <code>-1</code> if it had none
+     */
+    void outArchivePropertiesApplied(int sentThreadCount) {
+        synchronized (threadCountLock) {
+            appliedThreadCount = sentThreadCount == -1 ? -1 : THREAD_COUNT_UNKNOWN;
+        }
+    }
+
+    /**
+     * Set the property set of the archive to the thread count: <code>-1</code> - empty set (7-Zip defaults),
+     * <code>0</code> - all processors, <code>N</code> - at most N threads (with <code>sevenZip</code> and
+     * <code>N == 1</code> also without the multi-thread coder mixer). Formats without ISetProperties or without a thread
+     * count property ignore it.
+     */
+    private native void nativeSetThreadCount(int threadCount, boolean sevenZip) throws SevenZipException;
 
     private native Object nativeGetArchiveProperty(int propID) throws SevenZipException;
 
@@ -151,8 +261,16 @@ public final class InArchiveImpl implements IInArchive {
      * {@inheritDoc}
      */
     public Object getArchiveProperty(PropID propID) throws SevenZipException {
-        ensureOpened();
-        return nativeGetArchiveProperty(propID.getPropIDIndex());
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            return nativeGetArchiveProperty(propID.getPropIDIndex());
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     private native String nativeGetStringArchiveProperty(int propID) throws SevenZipException;
@@ -161,8 +279,16 @@ public final class InArchiveImpl implements IInArchive {
      * {@inheritDoc}
      */
     public String getStringArchiveProperty(PropID propID) throws SevenZipException {
-        ensureOpened();
-        return nativeGetStringArchiveProperty(propID.getPropIDIndex());
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            return nativeGetStringArchiveProperty(propID.getPropIDIndex());
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     private native PropertyInfo nativeGetArchivePropertyInfo(int index) throws SevenZipException;
@@ -171,8 +297,16 @@ public final class InArchiveImpl implements IInArchive {
      * {@inheritDoc}
      */
     public PropertyInfo getArchivePropertyInfo(int index) throws SevenZipException {
-        ensureOpened();
-        return nativeGetArchivePropertyInfo(index);
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            return nativeGetArchivePropertyInfo(index);
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     private native int nativeGetNumberOfArchiveProperties() throws SevenZipException;
@@ -181,8 +315,16 @@ public final class InArchiveImpl implements IInArchive {
      * {@inheritDoc}
      */
     public int getNumberOfArchiveProperties() throws SevenZipException {
-        ensureOpened();
-        return nativeGetNumberOfArchiveProperties();
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            return nativeGetNumberOfArchiveProperties();
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     private native int nativeGetNumberOfProperties() throws SevenZipException;
@@ -191,8 +333,16 @@ public final class InArchiveImpl implements IInArchive {
      * {@inheritDoc}
      */
     public int getNumberOfProperties() throws SevenZipException {
-        ensureOpened();
-        return nativeGetNumberOfProperties();
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            return nativeGetNumberOfProperties();
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     private native PropertyInfo nativeGetPropertyInfo(int index) throws SevenZipException;
@@ -201,8 +351,16 @@ public final class InArchiveImpl implements IInArchive {
      * {@inheritDoc}
      */
     public PropertyInfo getPropertyInfo(int index) throws SevenZipException {
-        ensureOpened();
-        return nativeGetPropertyInfo(index);
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            return nativeGetPropertyInfo(index);
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     private native void nativeClose() throws SevenZipException;
@@ -211,11 +369,24 @@ public final class InArchiveImpl implements IInArchive {
      * {@inheritDoc}
      */
     public void close() throws SevenZipException {
-        if (closed) {
-            return;
+        if (lock.getReadHoldCount() > 0) {
+            // A read-to-write upgrade would deadlock
+            throw new SevenZipException("InArchive can't be closed from within a callback of this archive");
         }
-        closed = true;
-        nativeClose();
+        lock.writeLock().lock();
+        Throwable thrown = null;
+        try {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            nativeClose();
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            InArchiveImpl.unlock(lock.writeLock(), thrown);
+        }
     }
 
     private native int nativeGetNumberOfItems() throws SevenZipException;
@@ -224,11 +395,19 @@ public final class InArchiveImpl implements IInArchive {
      * {@inheritDoc}
      */
     public int getNumberOfItems() throws SevenZipException {
-        ensureOpened();
-        if (numberOfItems == -1) {
-            numberOfItems = nativeGetNumberOfItems();
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            if (numberOfItems == -1) {
+                numberOfItems = nativeGetNumberOfItems();
+            }
+            return numberOfItems;
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
         }
-        return numberOfItems;
     }
 
     private native Object nativeGetProperty(int index, int propID) throws SevenZipException;
@@ -237,45 +416,53 @@ public final class InArchiveImpl implements IInArchive {
      * {@inheritDoc}
      */
     public Object getProperty(int index, PropID propID) throws SevenZipException {
-        ensureOpened();
-        if (index < 0 || index >= getNumberOfItems()) {
-            throw new SevenZipException(
-                    "Index out of range. Index: " + index + ", NumberOfItems: " + getNumberOfItems());
-        }
-        // Correct some returned values
-        Object returnValue = nativeGetProperty(index, propID.getPropIDIndex());
-        switch (propID) {
-        case SIZE:
-        case PACKED_SIZE:
-            // ARJ archive returns integer sizes (32 bit).
-            // Correcting it here, since every other archive returns Long (64 bit).
-            if (returnValue instanceof Integer) {
-                return Long.valueOf(((Integer) returnValue).longValue());
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            if (index < 0 || index >= getNumberOfItems()) {
+                throw new SevenZipException(
+                        "Index out of range. Index: " + index + ", NumberOfItems: " + getNumberOfItems());
             }
+            // Correct some returned values
+            Object returnValue = nativeGetProperty(index, propID.getPropIDIndex());
+            switch (propID) {
+            case SIZE:
+            case PACKED_SIZE:
+                // ARJ archive returns integer sizes (32 bit).
+                // Correcting it here, since every other archive returns Long (64 bit).
+                if (returnValue instanceof Integer) {
+                    return Long.valueOf(((Integer) returnValue).longValue());
+                }
 
-            if (returnValue == null && archiveFormat != null && archiveFormat == ArchiveFormat.NSIS) {
-                return Long.valueOf(0);
+                if (returnValue == null && archiveFormat != null && archiveFormat == ArchiveFormat.NSIS) {
+                    return Long.valueOf(0);
+                }
+                break;
+            case IS_FOLDER:
+                // Some stream archive formats doesn't set this property.
+                if (returnValue == null) {
+                    return Boolean.FALSE;
+                }
+                break;
+            case ENCRYPTED:
+                // Some stream archive formats doesn't set this property either.
+                if (returnValue == null) {
+                    return Boolean.FALSE;
+                }
+                break;
+            case TIME_TYPE:
+                if (returnValue != null) {
+                    return NFileTimeType.values()[((Integer) returnValue).intValue()];
+                }
+                break;
             }
-            break;
-        case IS_FOLDER:
-            // Some stream archive formats doesn't set this property.
-            if (returnValue == null) {
-                return Boolean.FALSE;
-            }
-            break;
-        case ENCRYPTED:
-            // Some stream archive formats doesn't set this property either.
-            if (returnValue == null) {
-                return Boolean.FALSE;
-            }
-            break;
-        case TIME_TYPE:
-            if (returnValue != null) {
-                return NFileTimeType.values()[((Integer) returnValue).intValue()];
-            }
-            break;
+            return returnValue;
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
         }
-        return returnValue;
     }
 
     private native String nativeGetStringProperty(int index, int propID) throws SevenZipException;
@@ -284,12 +471,20 @@ public final class InArchiveImpl implements IInArchive {
      * {@inheritDoc}
      */
     public String getStringProperty(int index, PropID propID) throws SevenZipException {
-        ensureOpened();
-        if (index < 0 || index >= getNumberOfItems()) {
-            throw new SevenZipException(
-                    "Index out of range. Index: " + index + ", NumberOfItems: " + getNumberOfItems());
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            if (index < 0 || index >= getNumberOfItems()) {
+                throw new SevenZipException(
+                        "Index out of range. Index: " + index + ", NumberOfItems: " + getNumberOfItems());
+            }
+            return nativeGetStringProperty(index, propID.getPropIDIndex());
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
         }
-        return nativeGetStringProperty(index, propID.getPropIDIndex());
     }
 
     /**
@@ -325,8 +520,16 @@ public final class InArchiveImpl implements IInArchive {
      * {@inheritDoc}
      */
     public IOutUpdateArchive<IOutItemAllFormats> getConnectedOutArchive() throws SevenZipException {
-        ensureOpened();
-        return getConnectedOutArchiveIntern();
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            return getConnectedOutArchiveIntern();
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -341,54 +544,102 @@ public final class InArchiveImpl implements IInArchive {
      * {@inheritDoc}
      */
     public IOutUpdateArchive7z getConnectedOutArchive7z() throws SevenZipException {
-        ensureOpened();
-        ensureArchiveFormatForArchiveFormatSpecificUpdateAPI(ArchiveFormat.SEVEN_ZIP);
-        return (IOutUpdateArchive7z) (this.<IOutItem7z> getConnectedOutArchiveIntern());
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            ensureArchiveFormatForArchiveFormatSpecificUpdateAPI(ArchiveFormat.SEVEN_ZIP);
+            return (IOutUpdateArchive7z) (this.<IOutItem7z> getConnectedOutArchiveIntern());
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     /**
      * {@inheritDoc}
      */
     public IOutUpdateArchiveZip getConnectedOutArchiveZip() throws SevenZipException {
-        ensureOpened();
-        ensureArchiveFormatForArchiveFormatSpecificUpdateAPI(ArchiveFormat.ZIP);
-        return (IOutUpdateArchiveZip) (this.<IOutItemZip> getConnectedOutArchiveIntern());
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            ensureArchiveFormatForArchiveFormatSpecificUpdateAPI(ArchiveFormat.ZIP);
+            return (IOutUpdateArchiveZip) (this.<IOutItemZip> getConnectedOutArchiveIntern());
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     /**
      * {@inheritDoc}
      */
     public IOutUpdateArchiveTar getConnectedOutArchiveTar() throws SevenZipException {
-        ensureOpened();
-        ensureArchiveFormatForArchiveFormatSpecificUpdateAPI(ArchiveFormat.TAR);
-        return (IOutUpdateArchiveTar) (this.<IOutItemTar> getConnectedOutArchiveIntern());
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            ensureArchiveFormatForArchiveFormatSpecificUpdateAPI(ArchiveFormat.TAR);
+            return (IOutUpdateArchiveTar) (this.<IOutItemTar> getConnectedOutArchiveIntern());
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     /**
      * {@inheritDoc}
      */
     public IOutUpdateArchiveGZip getConnectedOutArchiveGZip() throws SevenZipException {
-        ensureOpened();
-        ensureArchiveFormatForArchiveFormatSpecificUpdateAPI(ArchiveFormat.GZIP);
-        return (IOutUpdateArchiveGZip) (this.<IOutItemGZip> getConnectedOutArchiveIntern());
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            ensureArchiveFormatForArchiveFormatSpecificUpdateAPI(ArchiveFormat.GZIP);
+            return (IOutUpdateArchiveGZip) (this.<IOutItemGZip> getConnectedOutArchiveIntern());
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     /**
      * {@inheritDoc}
      */
     public IOutUpdateArchiveBZip2 getConnectedOutArchiveBZip2() throws SevenZipException {
-        ensureOpened();
-        ensureArchiveFormatForArchiveFormatSpecificUpdateAPI(ArchiveFormat.BZIP2);
-        return (IOutUpdateArchiveBZip2) (this.<IOutItemBZip2> getConnectedOutArchiveIntern());
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            ensureArchiveFormatForArchiveFormatSpecificUpdateAPI(ArchiveFormat.BZIP2);
+            return (IOutUpdateArchiveBZip2) (this.<IOutItemBZip2> getConnectedOutArchiveIntern());
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     /**
      * {@inheritDoc}
      */
     public IOutUpdateArchiveXz getConnectedOutArchiveXz() throws SevenZipException {
-        ensureOpened();
-        ensureArchiveFormatForArchiveFormatSpecificUpdateAPI(ArchiveFormat.XZ);
-        return (IOutUpdateArchiveXz) (this.<IOutItemXz> getConnectedOutArchiveIntern());
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            ensureArchiveFormatForArchiveFormatSpecificUpdateAPI(ArchiveFormat.XZ);
+            return (IOutUpdateArchiveXz) (this.<IOutItemXz> getConnectedOutArchiveIntern());
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     private void ensureArchiveFormatForArchiveFormatSpecificUpdateAPI(ArchiveFormat archiveFormat)
@@ -418,10 +669,53 @@ public final class InArchiveImpl implements IInArchive {
         nativeConnectOutArchive(outArchiveImpl, archiveFormat);
     }
 
-    void ensureOpened() throws SevenZipException {
+    /**
+     * Take the read lock for a call into the native code and check that the archive is still open. On return the read
+     * lock is held and {@link #unlockAfterCall()} must be called (<code>finally</code>).
+     */
+    void lockForCall() throws SevenZipException {
+        lock.readLock().lock();
         if (closed) {
+            lock.readLock().unlock();
             throw new SevenZipException("InArchive closed");
         }
+    }
+
+    /**
+     * Release the read lock taken by {@link #lockForCall()}.
+     *
+     * @param thrown
+     *            the exception leaving the native call, or <code>null</code> if it completed normally. An exception
+     *            from the unlock itself must not replace it, see {@link #unlock(Lock, Throwable)}.
+     */
+    void unlockAfterCall(Throwable thrown) {
+        unlock(lock.readLock(), thrown);
+    }
+
+    /**
+     * Unlock in a <code>finally</code> block without masking the exception that is already on its way. If
+     * <code>lock.unlock()</code> throws while <code>thrown</code> is in flight, the new exception is attached to
+     * <code>thrown</code> as a suppressed exception (shown by <code>printStackTrace()</code>) instead of replacing it;
+     * without an exception in flight it propagates.
+     *
+     * @param lock
+     *            lock to release
+     * @param thrown
+     *            the exception leaving the guarded block, or <code>null</code>
+     */
+    static void unlock(Lock lock, Throwable thrown) {
+        try {
+            lock.unlock();
+        } catch (RuntimeException e) {
+            if (thrown == null) {
+                throw e;
+            }
+            thrown.addSuppressed(e);
+        }
+    }
+
+    ReentrantReadWriteLock getLock() {
+        return lock;
     }
 
     private native void nativeConnectOutArchive(OutArchiveImpl<?> outArchiveImpl, ArchiveFormat archiveFormat)

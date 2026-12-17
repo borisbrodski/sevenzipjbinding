@@ -2,6 +2,7 @@ package net.sf.sevenzipjbinding.impl;
 
 import java.io.IOException;
 import java.io.PrintStream;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 import net.sf.sevenzipjbinding.ArchiveFormat;
 import net.sf.sevenzipjbinding.IInArchive;
@@ -46,12 +47,21 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
     private Boolean headerEncryption;
     private int compressionLevel = -1;
     private int threadCount = -1;
+    private long dictionarySize = -1;
+    private boolean propertiesApplied;
     private PrintStream tracePrintStream;
     private boolean trace; // Read by native code
-    private boolean closed;
+
+    /**
+     * See {@link InArchiveImpl}: read lock around every native call, write lock in {@link #close()}. A connected
+     * out-archive uses the lock of its in-archive, since it shares the native session with it.
+     */
+    private ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
+    private boolean closed; // Guarded by lock
 
     protected void setInArchive(IInArchive inArchive) {
         this.inArchive = inArchive;
+        lock = ((InArchiveImpl) inArchive).getLock();
     }
 
     protected void featureSetHeaderEncryption(boolean enabled) {
@@ -66,6 +76,13 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
         this.threadCount = threadCount;
     }
 
+    protected void featureSetDictionarySize(long dictionarySize) {
+        if (dictionarySize != -1 && dictionarySize <= 0) {
+            throw new IllegalArgumentException("Dictionary size must be positive or -1 (default): " + dictionarySize);
+        }
+        this.dictionarySize = dictionarySize;
+    }
+
     protected void applyFeatures() throws SevenZipException {
         applyFeatures(null, false);
     }
@@ -78,14 +95,45 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
      */
     protected final void applyFeatures(String solidBlockSpec, boolean solidBlockSpecDefined)
             throws SevenZipException {
-        ensureOpened();
-        int headerEncryptionValue = -1;
-        if (headerEncryption != null) {
-            headerEncryptionValue = headerEncryption.booleanValue() ? 1 : 0;
-        }
-        if (compressionLevel != -1 || headerEncryptionValue != -1 || threadCount >= 0 || solidBlockSpecDefined) {
-            nativeSetProperties(compressionLevel, headerEncryptionValue, threadCount, solidBlockSpec,
-                    solidBlockSpecDefined);
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            int headerEncryptionValue = -1;
+            if (headerEncryption != null) {
+                headerEncryptionValue = headerEncryption.booleanValue() ? 1 : 0;
+            }
+            String dictionarySizeSpec = null;
+            // Level 0 means no compression (Copy). With a dictionary size 7-Zip would compress with LZMA2 instead.
+            if (dictionarySize != -1 && compressionLevel != 0) {
+                // The 'b' suffix makes 7-Zip read the value as bytes. A plain number would be read as a power of two.
+                dictionarySizeSpec = dictionarySize + "b";
+            }
+            // In 7-Zip one thread count serves extraction and compression of an archive object. Without an own one,
+            // a connected out-archive keeps the one set for extraction (IInArchive.setThreadCount()).
+            int effectiveThreadCount = threadCount;
+            if (effectiveThreadCount < 0 && inArchive != null) {
+                effectiveThreadCount = ((InArchiveImpl) inArchive).getThreadCount();
+            }
+            boolean anyPropertySet = compressionLevel != -1 || headerEncryptionValue != -1 || effectiveThreadCount >= 0
+                    || solidBlockSpecDefined || dictionarySizeSpec != null;
+            // 7-Zip keeps the properties until the next call. If an earlier operation on this archive object sent some,
+            // an empty property list is still needed to reset them to the defaults.
+            if (anyPropertySet || propertiesApplied) {
+                // A failing call may still have applied the properties before the rejected one
+                propertiesApplied = true;
+                if (inArchive != null) {
+                    // Also a failing call replaces the property set the in-archive sent for extraction
+                    ((InArchiveImpl) inArchive).outArchivePropertiesApplied(effectiveThreadCount);
+                }
+                nativeSetProperties(compressionLevel, headerEncryptionValue, effectiveThreadCount, solidBlockSpec,
+                        solidBlockSpecDefined, dictionarySizeSpec);
+                propertiesApplied = anyPropertySet;
+            }
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
         }
     }
 
@@ -101,7 +149,7 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
     }
 
     private native void nativeSetProperties(int compressionLevel, int headerEncryption, int threadCount,
-            String solidBlockSpec, boolean solidBlockSpecDefined) throws SevenZipException;
+            String solidBlockSpec, boolean solidBlockSpecDefined, String dictionarySizeSpec) throws SevenZipException;
 
     private native void nativeUpdateItems(ISequentialOutStream outStream, int numberOfItems,
             Object archiveUpdateCallback) throws SevenZipException;
@@ -110,14 +158,27 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
      * {@inheritDoc}
      */
     public void close() throws IOException {
-        if (closed) {
-            return;
+        if (lock.getReadHoldCount() > 0) {
+            // A read-to-write upgrade would deadlock
+            throw new SevenZipException("OutArchive can't be closed from within a callback of this archive");
         }
-        closed = true;
-        if (inArchive != null) {
-            return; // In case of connected OutArchive no explicit closing necessary.
+        lock.writeLock().lock();
+        Throwable thrown = null;
+        try {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            if (inArchive != null) {
+                return; // In case of connected OutArchive no explicit closing necessary.
+            }
+            nativeClose();
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            InArchiveImpl.unlock(lock.writeLock(), thrown);
         }
-        nativeClose();
     }
 
     private native void nativeClose() throws SevenZipException;
@@ -127,8 +188,16 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
      */
     public void updateItems(ISequentialOutStream outStream, int numberOfItems, IOutCreateCallback<T> outUpdateCallback)
             throws SevenZipException {
-        ensureOpened();
-        doUpdateItems(outStream, numberOfItems, outUpdateCallback);
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            doUpdateItems(outStream, numberOfItems, outUpdateCallback);
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     private void doUpdateItems(ISequentialOutStream outStream, int numberOfItems,
@@ -142,8 +211,16 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
      */
     public void createArchive(ISequentialOutStream outStream, int numberOfItems,
             IOutCreateCallback<? extends T> outCreateCallback) throws SevenZipException {
-        ensureOpened();
-        doUpdateItems(outStream, numberOfItems, outCreateCallback);
+        lockForCall();
+        Throwable thrown = null;
+        try {
+            doUpdateItems(outStream, numberOfItems, outCreateCallback);
+        } catch (Throwable t) {
+            thrown = t;
+            throw t;
+        } finally {
+            unlockAfterCall(thrown);
+        }
     }
 
     /**
@@ -192,12 +269,28 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
         return trace;
     }
 
-    private void ensureOpened() throws SevenZipException {
+    /**
+     * Take the read lock for a call into the native code and check that this archive and, for a connected out-archive,
+     * the in-archive are still open. On return the read lock is held and {@link #unlockAfterCall(Throwable)} must be called
+     * (<code>finally</code>).
+     */
+    private void lockForCall() throws SevenZipException {
+        if (inArchive != null) {
+            ((InArchiveImpl) inArchive).lockForCall(); // Same lock
+        } else {
+            lock.readLock().lock();
+        }
         if (closed) {
+            lock.readLock().unlock();
             throw new SevenZipException("OutArchive closed");
         }
-        if (inArchive != null) {
-            ((InArchiveImpl) inArchive).ensureOpened();
-        }
+    }
+
+    /**
+     * Release the read lock taken by {@link #lockForCall()}; <code>thrown</code> is the exception leaving the native
+     * call or <code>null</code>, see {@link InArchiveImpl#unlock(java.util.concurrent.locks.Lock, Throwable)}.
+     */
+    private void unlockAfterCall(Throwable thrown) {
+        InArchiveImpl.unlock(lock.readLock(), thrown);
     }
 }

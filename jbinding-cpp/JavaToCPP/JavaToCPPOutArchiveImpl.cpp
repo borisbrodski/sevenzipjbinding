@@ -6,6 +6,7 @@
 #include "CodecTools.h"
 
 #include "CPPToJava/CPPToJavaOutStream.h"
+#include "CPPToJava/CPPToJavaSequentialOutStream.h"
 #include "CPPToJava/CPPToJavaArchiveUpdateCallback.h"
 
 #include "UnicodeHelper.h"
@@ -43,6 +44,7 @@ JBINDING_JNIEXPORT void JNICALL Java_net_sf_sevenzipjbinding_impl_OutArchiveImpl
 
     JBindingSession & jbindingSession = GetJBindingSession(env, thiz);
     JNINativeCallContext jniNativeCallContext(jbindingSession, env);
+    jniNativeCallContext.captureContextClassLoader();
     JNIEnvInstance jniEnvInstance(jbindingSession, jniNativeCallContext, env);
 
 	CMyComPtr<IOutArchive> outArchive(GetArchive(env, thiz));
@@ -59,8 +61,17 @@ JBINDING_JNIEXPORT void JNICALL Java_net_sf_sevenzipjbinding_impl_OutArchiveImpl
 	    }
 	}
 
-	CMyComPtr<IOutStream> cppToJavaOutStream = new CPPToJavaOutStream(jbindingSession, env,
-			outStream);
+	// Only a Java IOutStream gets the seekable wrapper. A plain ISequentialOutStream used to be wrapped as
+	// IOutStream too, so 7-Zip's first Seek() looked up a seek() method the object doesn't have and aborted
+	// the JVM ("Method not found: seek()"). Without IOutStream 7-Zip writes zip, tar, gzip, bzip2 and xz
+	// sequentially and fails 7z with E_NOTIMPL, which is reported below.
+	bool isSeekableOutStream = jni::IOutStream::_isInstance(env, outStream);
+	CMyComPtr<ISequentialOutStream> cppToJavaOutStream;
+	if (isSeekableOutStream) {
+		cppToJavaOutStream = new CPPToJavaOutStream(jbindingSession, env, outStream);
+	} else {
+		cppToJavaOutStream = new CPPToJavaSequentialOutStream(jbindingSession, env, outStream);
+	}
 
 	CPPToJavaArchiveUpdateCallback * cppToJavaArchiveUpdateCallback = new CPPToJavaArchiveUpdateCallback(
 	        jbindingSession, env,
@@ -73,7 +84,13 @@ JBINDING_JNIEXPORT void JNICALL Java_net_sf_sevenzipjbinding_impl_OutArchiveImpl
 
 	HRESULT hresult  = outArchive->UpdateItems(cppToJavaOutStream, numberOfItems,
 			cppToJavaArchiveUpdateCallback);
-	if (hresult) {
+	if (hresult == E_NOTIMPL && !isSeekableOutStream) {
+		jniEnvInstance.reportError(hresult, "Error creating '%S' archive with %i items: this archive format "
+				"needs a seekable output stream. Pass an IOutStream (for example RandomAccessFileOutStream or "
+				"ByteArrayStream) instead of a plain ISequentialOutStream",
+				(const wchar_t*) codecTools.codecs.Formats[archiveFormatIndex].Name,
+				(int) numberOfItems);
+	} else if (hresult) {
 		jniEnvInstance.reportError(hresult, "Error creating '%S' archive with %i items",
 				(const wchar_t*) codecTools.codecs.Formats[archiveFormatIndex].Name,
 				(int) numberOfItems);
@@ -85,11 +102,11 @@ JBINDING_JNIEXPORT void JNICALL Java_net_sf_sevenzipjbinding_impl_OutArchiveImpl
 /*
  * Class:     net_sf_sevenzipjbinding_impl_OutArchiveImpl
  * Method:    nativeSetProperties
- * Signature: (IIILjava/lang/String;Z)V
+ * Signature: (IIILjava/lang/String;ZLjava/lang/String;)V
  */
 JNIEXPORT void JNICALL Java_net_sf_sevenzipjbinding_impl_OutArchiveImpl_nativeSetProperties
   (JNIEnv * env, jobject thiz, jint compressionLevel, jint headerEncryption, jint threadCount,
-   jstring solidSpec, jboolean solidSpecDefined) {
+   jstring solidSpec, jboolean solidSpecDefined, jstring dictionarySizeSpec) {
     TRACE("OutArchiveImpl::nativeSetProperties(). ThreadID=" << PlatformGetCurrentThreadId());
 
     JBindingSession & jbindingSession = GetJBindingSession(env, thiz);
@@ -112,8 +129,8 @@ JNIEXPORT void JNICALL Java_net_sf_sevenzipjbinding_impl_OutArchiveImpl_nativeSe
         return;
     }
 
-    const wchar_t *names[4];
-    NWindows::NCOM::CPropVariant propValues[4];
+    const wchar_t *names[5];
+    NWindows::NCOM::CPropVariant propValues[5];
     UInt32 size = 0;
     AString description; // The properties as sent, to tell in the error message which one 7-Zip rejected
 
@@ -155,6 +172,17 @@ JNIEXPORT void JNICALL Java_net_sf_sevenzipjbinding_impl_OutArchiveImpl_nativeSe
             for (unsigned i = 0; i < solidSpecString.Len(); i++) {
                 description.Add_Char((char)solidSpecString[i]); // Built by OutArchive7zImpl: ASCII only
             }
+        }
+    }
+    if (dictionarySizeSpec != NULL) {
+        // "0d": dictionary size of the first (main) compression method.
+        names[size] = L"0d";
+        UString dictionarySizeString(FromJChar(env, dictionarySizeSpec));
+        propValues[size++] = dictionarySizeString;
+        description.Add_Space_if_NotEmpty();
+        description += "0d=";
+        for (unsigned i = 0; i < dictionarySizeString.Len(); i++) {
+            description.Add_Char((char)dictionarySizeString[i]); // Built by OutArchiveImpl: ASCII only
         }
     }
 
