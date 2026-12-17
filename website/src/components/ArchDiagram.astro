@@ -56,9 +56,54 @@
   </svg>
 </div>
 
+<div class="arch-m" role="img" aria-label="Architecture: your Java code calls the 7-Zip-JBinding API inside the JVM; over JNI it reaches the native library, which contains the C++ binding layer and the 7-Zip engine.">
+  <div class="am-zone am-jvm">
+    <div class="am-title">Java Virtual Machine</div>
+    <div class="am-sub">any JVM language · Java 8+</div>
+    <div class="am-box">Your application</div>
+    <div class="am-arrow" aria-hidden="true">↓</div>
+    <div class="am-box am-grad">7-Zip-JBinding API<span class="am-mono">sevenzipjbinding.jar</span></div>
+    <div class="am-cap">one small jar on your classpath</div>
+  </div>
+  <div class="am-jni" aria-hidden="true"><span>JNI</span></div>
+  <div class="am-zone am-native">
+    <div class="am-title">Native library</div>
+    <div class="am-sub am-mono">lib7-Zip-JBinding.so · .dylib · .dll</div>
+    <div class="am-box">JNI binding layer<span class="am-sub">C++</span></div>
+    <div class="am-arrow" aria-hidden="true">↓</div>
+    <div class="am-box am-warm">7-Zip engine<span class="am-sub">26.06 · C/C++ · the real thing, in-process</span></div>
+    <div class="am-cap">auto-detected &amp; loaded at runtime — 15 platform builds</div>
+  </div>
+</div>
+
 <style>
   .arch { max-width: 980px; }
   .arch svg { width: 100%; height: auto; display: block; }
+  /* phones: the 980-wide SVG would shrink to unreadable text -> vertical HTML version of the same diagram */
+  .arch-m { display: none; }
+  @media (max-width: 700px) {
+    .arch { display: none; }
+    .arch-m { display: flex; flex-direction: column; align-items: stretch; max-width: 420px; }
+  }
+  .am-zone { border: 1.6px solid; border-radius: 16px; padding: 14px 16px 12px; background: var(--surface);
+    display: flex; flex-direction: column; align-items: stretch; }
+  .am-jvm { border-color: color-mix(in srgb, var(--blue) 55%, transparent); }
+  .am-native { border-color: color-mix(in srgb, var(--amber) 60%, transparent); }
+  .am-title { font-weight: 700; font-size: 1rem; color: var(--text); }
+  .am-sub { font-size: .8rem; color: var(--text-3); }
+  .am-mono { font-family: var(--font-mono); font-size: .74rem; color: var(--text-3); display: block; font-weight: 400; }
+  .am-zone > .am-sub { margin-bottom: 10px; }
+  .am-box { background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 11px;
+    padding: 10px 12px; text-align: center; font-weight: 600; font-size: .95rem; color: var(--text); }
+  .am-box .am-sub { display: block; font-weight: 400; }
+  .am-grad { color: var(--blue); border-color: var(--blue); }
+  .am-warm { color: var(--amber-soft); border-color: color-mix(in srgb, var(--amber) 60%, transparent); }
+  .am-arrow { text-align: center; color: var(--text-3); line-height: 1.4; }
+  .am-cap { font-size: .78rem; font-style: italic; color: var(--text-3); text-align: center; margin-top: 8px; }
+  .am-jni { display: flex; justify-content: center; position: relative; height: 44px; align-items: center; }
+  .am-jni::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1.8px dashed var(--text-3); }
+  .am-jni span { position: relative; background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: 13px;
+    padding: 1px 12px; font-size: .78rem; font-weight: 700; letter-spacing: .06em; color: var(--text-2); }
   .t-title { font: 700 17px var(--font-sans); fill: var(--text); letter-spacing: -.01em; }
   .t-sub   { font: 400 12.5px var(--font-sans); fill: var(--text-3); }
   .t-sub2  { font: 400 12.5px var(--font-sans); fill: var(--text-3); }

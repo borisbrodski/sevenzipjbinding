@@ -96,7 +96,8 @@ const total = groups.reduce((n, g) => n + g.items.length, 0);
   </button>
 
   <style>
-    .snip-layout { display: grid; grid-template-columns: 260px 1fr; gap: 44px; align-items: start; padding-top: 40px; }
+    .snip-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 44px; align-items: start; padding-top: 40px; }
+    .snip-content { min-width: 0; } /* long code lines scroll inside their box instead of widening the page */
     .snip-h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); }
     .lead-note { font-size: .9rem; color: var(--text-2); margin: -4px 0 8px; }
     .lead-note a { color: var(--blue); }
@@ -139,6 +140,11 @@ const total = groups.reduce((n, g) => n + g.items.length, 0);
     .outbox .codebox-head { color: var(--amber-soft); }
     .head-right { display: inline-flex; align-items: center; gap: 10px; }
     .head-right .badge { font-size: .7rem; padding: 2px 9px; }
+    @media (max-width: 560px) {
+      .snip .codebox-head { flex-wrap: wrap; gap: 6px; }
+      .snip .codebox-head > span { overflow-wrap: anywhere; }
+      .head-right { width: 100%; justify-content: space-between; }
+    }
     kbd {
       font: 600 .8em var(--font-mono); background: var(--surface-2);
       border: 1px solid var(--border-strong); border-bottom-width: 2px;
@@ -149,15 +155,15 @@ const total = groups.reduce((n, g) => n + g.items.length, 0);
     .outline-fab { display: none; }
     .outline-overlay { display: none; }
     @media (max-width: 960px) {
-      .snip-layout { grid-template-columns: 1fr; }
+      .snip-layout { grid-template-columns: minmax(0, 1fr); padding-top: 24px; }
       .outline {
         position: fixed; inset: 0 auto 0 0; z-index: 100; width: min(300px, 84vw);
         background: var(--surface); border-right: 1px solid var(--border);
         padding: 18px 18px 30px; max-height: none;
-        transform: translateX(-102%); transition: transform .25s ease;
-        box-shadow: 12px 0 40px rgba(0,0,0,.35);
+        transform: translateX(-102%); transition: transform .25s ease, visibility .25s;
+        visibility: hidden; /* closed drawer: no shadow at the screen edge, not focusable */
       }
-      .outline.open { transform: translateX(0); }
+      .outline.open { transform: translateX(0); visibility: visible; box-shadow: 12px 0 40px rgba(0,0,0,.35); }
       .outline-head {
         display: flex; align-items: center; justify-content: space-between;
         font-weight: 700; margin-bottom: 14px; color: var(--text);

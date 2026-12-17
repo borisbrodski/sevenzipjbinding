@@ -164,6 +164,7 @@ code, pre { font-family: var(--font-mono); }
   cursor: pointer; transition: all .15s;
 }
 .copy-btn:hover { color: var(--text); border-color: var(--text-3); }
+.copy-btn { white-space: nowrap; flex-shrink: 0; }
 
 /* sections */
 .section { padding: 72px 0; }
@@ -207,3 +208,6 @@ pre::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
 .theme-toggle .moon { display: block; }
 :root[data-theme='light'] .theme-toggle .sun { display: block; }
 :root[data-theme='light'] .theme-toggle .moon { display: none; }
+
+/* phones: tighter gutters and section spacing (after .section so it wins) */
+@media (max-width: 520px) { .container { padding: 0 18px; } .section { padding: 52px 0; } }

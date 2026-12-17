@@ -11,7 +11,7 @@ export interface MasterclassSection {
 export const MASTERCLASS_PATH = '/masterclass/';
 
 export const MASTERCLASS_SECTIONS: MasterclassSection[] = [
-  { id: 'solid-archives', title: 'Solid archives: one pass, not n', kind: 'topic' },
+  { id: 'solid-archives', title: 'Solid archives: one pass, not n passes', kind: 'topic' },
   { id: 'performance-checklist', title: 'The performance checklist', kind: 'topic' },
   { id: 'plan-stream-account', title: 'Plan, stream, account', kind: 'topic' },
   { id: 'one-thread', title: 'One archive, one thread', kind: 'topic' },

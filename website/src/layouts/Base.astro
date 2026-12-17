@@ -29,10 +29,10 @@ const { title, description = '7-Zip-JBinding — the 7-Zip archive engine for Ja
     <header class="site-header">
       <div class="container nav">
         <a class="logo" href="/">
-          <img src="/img/coffee-cup.png" alt="" width="30" height="22" />
+          <img src="/img/coffee-cup.png" alt="" width="40" height="29" />
           <span class="logo-name">7-Zip-<span class="brand-text">JBinding</span></span>
         </a>
-        <nav class="links">
+        <nav class="links" id="site-nav">
           <a href="/#quickstart">Getting started</a>
           <a href="/snippets/">Snippets</a>
           <div class="navmenu">
@@ -60,7 +60,12 @@ const { title, description = '7-Zip-JBinding — the 7-Zip archive engine for Ja
           <a class="gh" href="https://github.com/borisbrodski/sevenzipjbinding" aria-label="GitHub">
             <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
           </a>
-          <a class="btn btn-primary btn-sm" href="/#quickstart">Get started</a>
+          <a class="btn btn-primary btn-sm cta" href="/#quickstart">Get started</a>
+          <button class="menu-toggle" aria-label="Menu" aria-controls="site-nav" aria-expanded="false" data-menu-toggle>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path class="l1" d="M4 7h16"/><path class="l2" d="M4 12h16"/><path class="l3" d="M4 17h16"/>
+            </svg>
+          </button>
         </div>
       </div>
     </header>
@@ -118,9 +123,9 @@ const { title, description = '7-Zip-JBinding — the 7-Zip archive engine for Ja
         border-bottom: 1px solid var(--border);
       }
       .nav { display: flex; align-items: center; gap: 28px; height: 62px; }
-      .logo { display: flex; align-items: center; gap: 10px; }
+      .logo { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
       .logo img { object-fit: contain; }
-      .logo-name { font-weight: 750; font-size: 1.02rem; color: var(--text); letter-spacing: -.01em; }
+      .logo-name { font-weight: 750; font-size: 1.08rem; color: var(--text); letter-spacing: -.01em; white-space: nowrap; }
       .links { display: flex; gap: 22px; margin-left: auto; }
       .links a { color: var(--text-2); font-size: .92rem; font-weight: 500; }
       .links a:hover { color: var(--text); }
@@ -142,7 +147,44 @@ const { title, description = '7-Zip-JBinding — the 7-Zip archive engine for Ja
       .gh { color: var(--text-2); display: inline-flex; }
       .gh:hover { color: var(--text); }
       .btn-sm { padding: 7px 15px; font-size: .87rem; }
-      @media (max-width: 800px) { .links { display: none; } }
+      .menu-toggle {
+        display: none; appearance: none; background: transparent; cursor: pointer;
+        border: 1px solid var(--border-strong); border-radius: 8px; width: 38px; height: 38px;
+        align-items: center; justify-content: center; color: var(--text);
+      }
+      .menu-toggle path { transition: transform .2s ease, opacity .2s ease; transform-origin: 12px 12px; }
+      .site-header.open .menu-toggle .l1 { transform: translateY(5px) rotate(45deg); }
+      .site-header.open .menu-toggle .l2 { opacity: 0; }
+      .site-header.open .menu-toggle .l3 { transform: translateY(-5px) rotate(-45deg); }
+
+      @media (max-width: 860px) {
+        .nav { gap: 12px; }
+        .actions { margin-left: auto; gap: 10px; }
+        .menu-toggle { display: inline-flex; }
+        /* the link row becomes a drop-down sheet under the header */
+        .links {
+          display: none; position: absolute; top: 100%; left: 0; right: 0; margin: 0;
+          flex-direction: column; gap: 0; padding: 8px 16px 16px;
+          background: var(--bg); border-bottom: 1px solid var(--border);
+          box-shadow: 0 18px 30px rgba(0,0,0,.25);
+          max-height: calc(100vh - 62px); overflow-y: auto;
+        }
+        .site-header.open .links { display: flex; }
+        .links a, .navmenu-top { display: block; padding: 12px 6px; font-size: 1rem; border-bottom: 1px solid var(--border); }
+        .navmenu-top .caret { display: none; }
+        /* masterclass sub-items: shown inline and indented instead of a hover panel */
+        .navmenu-panel, .navmenu:hover .navmenu-panel, .navmenu:focus-within .navmenu-panel {
+          display: flex; position: static; min-width: 0; padding: 2px 0 6px 14px;
+          background: transparent; border: 0; box-shadow: none;
+        }
+        .navmenu-panel::before { display: none; }
+        .navmenu-group { padding: 8px 6px 2px; }
+        .links .navmenu-panel a { padding: 7px 6px; font-size: .9rem; border-bottom: 0; white-space: normal; }
+      }
+      @media (max-width: 520px) {
+        .cta { display: none; }
+        .logo img { width: 36px; height: 26px; }
+      }
 
       .site-footer { border-top: 1px solid var(--border); background: var(--bg-2); margin-top: 40px; }
       .foot { display: flex; gap: 60px; padding: 44px 24px 28px; flex-wrap: wrap; }
@@ -157,6 +199,15 @@ const { title, description = '7-Zip-JBinding — the 7-Zip archive engine for Ja
       .foot-note a { color: var(--text-3); text-decoration: underline; }
     </style>
     <script>
+      const header = document.querySelector('.site-header');
+      const menuBtn = document.querySelector('[data-menu-toggle]');
+      const setMenu = (open) => {
+        header?.classList.toggle('open', open);
+        menuBtn?.setAttribute('aria-expanded', String(open));
+      };
+      menuBtn?.addEventListener('click', () => setMenu(!header?.classList.contains('open')));
+      document.querySelectorAll('#site-nav a').forEach((a) => a.addEventListener('click', () => setMenu(false)));
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
       document.querySelector('[data-theme-toggle]')?.addEventListener('click', () => {
         const el = document.documentElement;
         const next = el.dataset.theme === 'light' ? 'dark' : 'light';
