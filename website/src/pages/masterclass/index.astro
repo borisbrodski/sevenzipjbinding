@@ -143,7 +143,8 @@ inArchive.extract(all, false, callback); // engine streams the block once`}</cod
           anywhere, and the next entry written &ldquo;through&rdquo; it escapes; extracted as a file it
           silently holds the link target as text. Hard links, reparse points, devices and pipes are no
           better. Detect them via <code>SYM_LINK</code> / <code>HARD_LINK</code> (a hard link carries a
-          regular file mode, so only the property reveals it) and the Unix mode bits, skip them, and
+          regular file mode, so only the property reveals it) and the Unix mode bits — since 26.06-2.4
+          <code>ItemType.of(inArchive, index)</code> does all of that in one call — skip them, and
           report them.
         </li>
         <li>

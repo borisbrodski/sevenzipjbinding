@@ -25,8 +25,8 @@ Release - 26.06-2.4 (application class loaders: Spring Boot, servlet containers,
 	  ISequentialOutStream (no seek) aborted the JVM ("Method not found:
 	  seek()"), because every output stream was handed to 7-Zip as seekable.
 	  Only an IOutStream is seekable now: zip, tar, gzip, bzip2 and xz are
-	  written sequentially, 7z throws a SevenZipException that names the
-	  requirement.
+	  written sequentially; 7z and zip with level 0 (stored) throw a
+	  SevenZipException that names the requirement.
 
 	* Fixed: JVM crash (SIGSEGV in CrcUpdate) when ISequentialInStream.read()
 	  or IInStream.read() returned -1 at the end of the stream, like

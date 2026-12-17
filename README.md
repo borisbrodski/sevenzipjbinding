@@ -47,7 +47,7 @@ and abort at any time.
   or OSGi services (since `26.06‑2.4`).
 - **Two APIs** — a beginner‑friendly *simple* interface and a full‑power *standard* interface.
 - **Encryption** — open and create password‑protected archives, including 7z encrypted headers.
-- **Battle‑tested** — maintained since 2007, exercised by ~8900 JUnit tests on every supported
+- **Battle‑tested** — maintained since 2007, exercised by over 9,200 JUnit tests on every supported
   platform (real VMs and real ARM hardware).
 
 ## 📦 Supported formats
