@@ -109,8 +109,8 @@ inArchive.extract(all, false, callback); // engine streams the block once`}</cod
           chunk. Progress belongs in <code>setCompleted()</code>, which the engine calls for you.</li>
         <li><b>Open the archive from a file.</b> <code>RandomAccessFileInStream</code> lets the engine
           seek; loading the whole archive into a byte array first costs memory and time for nothing.</li>
-        <li><b>One archive per thread.</b> <code>IInArchive</code> is not thread-safe, and the codecs
-          already use several cores internally. Parallelise across archives, never within one.</li>
+        <li><b>One archive per thread.</b> Extraction of one <code>IInArchive</code> runs one call at a
+          time, and the codecs already use several cores internally. Parallelise across archives, never within one.</li>
         <li><b>Only checking? Use test mode.</b> <code>extract(indices, true, callback)</code> verifies
           items without writing a byte.</li>
         <li><b>Measure on the real archive.</b> Solid vs non-solid, item count and item size change
@@ -233,10 +233,11 @@ inArchive.extract(all, false, callback); // engine streams the block once`}</cod
     <section class="perf-sec" id="one-thread">
       <h2>3. One archive, one thread</h2>
       <p>
-        A single <code>IInArchive</code> instance and its extraction are <b>not</b> thread-safe, and
-        the native codecs already use multiple cores internally where it helps. Don&rsquo;t try to
-        speed a single archive up by extracting different items from several threads — it will not go
-        faster and can corrupt state. To process many <i>separate</i> archives in parallel, give each
+        A single <code>IInArchive</code> extracts one call at a time, and the native codecs already use
+        multiple cores internally where it helps (<code>IInArchive.setThreadCount()</code>). Other threads
+        may read item properties and <code>close()</code> waits for running calls (since 26.06-2.4), but
+        don&rsquo;t try to speed a single archive up by extracting different items from several threads —
+        it will not go faster. To process many <i>separate</i> archives in parallel, give each
         thread its own <code>IInArchive</code>.
       </p>
     </section>

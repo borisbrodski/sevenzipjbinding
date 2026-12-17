@@ -44,7 +44,7 @@ const mavenDep = `<dependency>
       <div class="hero-copy">
         <div class="badges">
           <span class="badge"><span class="dot"></span> v26.06-2.4 · all platforms green</span>
-          <span class="badge">LGPL-2.1</span>
+          <span class="badge">LGPL-2.1 + Java linking exception</span>
           <span class="badge warm">Java 8+</span>
           <span class="badge">Spring Boot · servlet containers · OSGi</span>
         </div>
@@ -65,7 +65,7 @@ const mavenDep = `<dependency>
         </div>
         <div class="hero-facts">
           <div><b>15</b><span>platform builds</span></div>
-          <div><b>8915</b><span>JUnit tests</span></div>
+          <div><b>9240</b><span>JUnit tests</span></div>
           <div><b>26.06</b><span>7-Zip engine</span></div>
           <div><b>2007</b><span>maintained since</span></div>
         </div>
@@ -104,14 +104,14 @@ const mavenDep = `<dependency>
           <p>Windows (x86, x64 &amp; ARM64), Linux (glibc &amp; musl/Alpine, x86 &amp; ARM v5–v8), macOS
           (Intel from OS X 10.10, Apple Silicon, or a universal AllMac binary) and FreeBSD (amd64). Runtime auto-detection picks the right
           native library. Runs inside Spring Boot fat jars, servlet containers (Tomcat, Jetty), OSGi
-          bundles and IDE plug-ins: 7-Zip's worker threads see your class loader. Safe to share
-          between threads: property reads run in parallel, <code>close()</code> waits for running
-          calls instead of crashing the JVM.</p></div>
+          bundles and IDE plug-ins: 7-Zip's worker threads see your class loader. Concurrent use
+          no longer crashes the JVM: other threads may read item properties and <code>close()</code> waits
+          for running calls — extract from one thread per archive.</p></div>
         <div class="card"><h3><span class="ico">🔒</span>Encryption support</h3>
           <p>Open and create password-protected archives, including 7z header encryption
           and encrypted RAR5 archives.</p></div>
         <div class="card"><h3><span class="ico">✅</span>Tested like it matters</h3>
-          <p>8915 JUnit tests, run on every supported platform — real VMs, real ARM
+          <p>9240 JUnit tests, run on every supported platform — real VMs, real ARM
           hardware, both with the per-platform jar and the all-platforms jar.</p></div>
       </div>
     </div>
@@ -175,7 +175,7 @@ const mavenDep = `<dependency>
   <section class="section" id="quickstart">
     <div class="container">
       <div class="kicker">Quick start</div>
-      <h2>Two dependencies. Five lines of code.</h2>
+      <h2>Two dependencies. A few lines of code.</h2>
       <p class="lead">Add the API jar and the native-libraries jar from Maven Central.
         The right native library is detected and loaded at runtime.</p>
       <div class="grid2">
@@ -257,6 +257,7 @@ const mavenDep = `<dependency>
             · <code>IInArchive.setThreadCount()</code> for extraction · 7z dictionary size
             · <code>ItemType</code> &amp; raw Zip name bytes · reusable output buffer
             · macOS back to OS X 10.10 (Intel) / macOS 11 (Apple Silicon)
+            · LGPL linking exception for Android dex, shaded jars and GraalVM native images
             · <a href="https://github.com/borisbrodski/sevenzipjbinding/blob/master/ReleaseNotes.txt">known issues</a></p>
         </div>
         <div class="release-cta">
@@ -272,8 +273,10 @@ const mavenDep = `<dependency>
         <div>
           <b>CVE-2024-11477 resolved</b> (7-Zip Zstandard decompression, HIGH). Fixed as of
           <b>26.06-2.3</b>: the bundled 7-Zip engine now postdates the upstream fix released in
-          7-Zip&nbsp;24.07. No known security issues in the current release.
-          <a href="https://github.com/borisbrodski/sevenzipjbinding/issues/72">Details: issue #72</a>.
+          7-Zip&nbsp;24.07. No known security issues in the current release; older releases bundle
+          vulnerable 7-Zip engines — see the <a href="https://github.com/borisbrodski/sevenzipjbinding/blob/master/SECURITY.md">security policy</a>
+          (<a href="https://github.com/borisbrodski/sevenzipjbinding/issues/72">issue #72</a>). Other known issues are listed in the
+          <a href="https://github.com/borisbrodski/sevenzipjbinding/blob/master/ReleaseNotes.txt">release notes</a>.
         </div>
       </div>
     </div>

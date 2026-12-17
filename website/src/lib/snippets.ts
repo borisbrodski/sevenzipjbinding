@@ -117,6 +117,7 @@ export interface SnippetDef {
   id: string;          // anchor id
   title: string;
   className: string;   // Java class in the snippets package
+  test?: string;       // test class verifying it, when not <className>Test
   output?: string;     // output fragment name (website/snippet-output/<name>.html)
   desc: string;
 }
@@ -138,12 +139,12 @@ export const CATALOGUE: SnippetGroup[] = [
   {
     group: 'Extraction',
     items: [
-      { id: 'list-simple', title: 'List items (simple interface)', className: 'ListItemsSimple', output: 'ListItemsOutput', desc: 'Iterate all items with the beginner-friendly simple interface: sizes, compressed sizes and paths.' },
-      { id: 'list-standard', title: 'List items (standard interface)', className: 'ListItemsStandard', output: 'ListItemsOutput', desc: 'The same listing through the full-power standard interface with typed property access.' },
-      { id: 'extract-simple', title: 'Extract items (simple interface)', className: 'ExtractItemsSimple', output: 'ExtractItems', desc: 'Extract every item and consume the data through a callback — no temp files involved.' },
-      { id: 'extract-standard', title: 'Extract items (standard interface)', className: 'ExtractItemsStandard', output: 'ExtractItems', desc: 'Sequential extraction with the standard interface for maximum control and speed.' },
-      { id: 'extract-standard-cb', title: 'Extract items (standard interface, callback)', className: 'ExtractItemsStandardCallback', output: 'ExtractItems', desc: 'The standard extraction driven entirely by your IArchiveExtractCallback — full control over data sinks and progress.' },
-      { id: 'extract-to-folder', title: 'Extract a whole archive to disk (fast &amp; correct)', className: 'ExtractToFolder', output: 'ExtractItems', desc: 'The recommended way to unpack an entire archive to a directory: a single extract() call that stays O(n) even on solid 7z. The Extraction masterclass explains every rule behind it.' },
+      { id: 'list-simple', title: 'List items (simple interface)', className: 'ListItemsSimple', test: 'ListItemsTest', output: 'ListItemsOutput', desc: 'Iterate all items with the beginner-friendly simple interface: sizes, compressed sizes and paths.' },
+      { id: 'list-standard', title: 'List items (standard interface)', className: 'ListItemsStandard', test: 'ListItemsTest', output: 'ListItemsOutput', desc: 'The same listing through the full-power standard interface with typed property access.' },
+      { id: 'extract-simple', title: 'Extract items (simple interface)', className: 'ExtractItemsSimple', test: 'ExtractItemsTest', output: 'ExtractItems', desc: 'Extract every item and consume the data through a callback — no temp files involved.' },
+      { id: 'extract-standard', title: 'Extract items (standard interface)', className: 'ExtractItemsStandard', test: 'ExtractItemsTest', output: 'ExtractItems', desc: 'Sequential extraction with the standard interface for maximum control and speed.' },
+      { id: 'extract-standard-cb', title: 'Extract items (standard interface, callback)', className: 'ExtractItemsStandardCallback', test: 'ExtractItemsTest', output: 'ExtractItems', desc: 'The standard extraction driven entirely by your IArchiveExtractCallback — full control over data sinks and progress.' },
+      { id: 'extract-to-folder', title: 'Extract a whole archive to disk (fast & correct)', className: 'ExtractToFolder', output: 'ExtractItems', desc: 'The recommended way to unpack an entire archive to a directory: a single extract() call that stays O(n) even on solid 7z. The Extraction masterclass explains every rule behind it.' },
       { id: 'extract-nested', title: 'Extract a wrapped archive (tar.gz) in one go', className: 'ExtractNestedArchive', output: 'ExtractNestedArchive', desc: 'Unwrap an archive nested inside another (e.g. .tar.gz = a .tar inside a GZip) in two open/extract steps — shown both fully in memory (ByteArrayStream, no temp file) and via a temporary file for huge inner archives.' },
       { id: 'multipart-7z', title: 'Open multi-part 7z archives (7z.001, …)', className: 'OpenMultipartArchive7z', output: 'OpenMultipart7zArchiveOutput', desc: 'Combine volume files transparently with IArchiveOpenVolumeCallback.' },
       { id: 'multipart-rar', title: 'Open multi-part RAR archives (.part1.rar, …)', className: 'OpenMultipartArchiveRar', output: 'OpenMultipartRarArchiveOutput', desc: 'RAR volumes use their own naming scheme; this callback resolves them.' },
@@ -152,14 +153,14 @@ export const CATALOGUE: SnippetGroup[] = [
   {
     group: 'Compression',
     items: [
-      { id: 'compress-structure', title: 'The archive structure used in these examples', className: 'CompressArchiveStructure', desc: 'A small in-memory file tree shared by all compression snippets below.' },
-      { id: 'compress-generic', title: 'Create archives (generic API, all formats)', className: 'CompressGeneric', output: 'CompressGenericZip', desc: 'One code path that can write 7z, Zip, Tar, GZip, BZip2 — the format is a runtime parameter.' },
+      { id: 'compress-structure', title: 'The archive structure used in these examples', className: 'CompressArchiveStructure', test: 'CompressGenericTest', desc: 'A small in-memory file tree shared by all compression snippets below.' },
+      { id: 'compress-generic', title: 'Create archives (generic API, all formats)', className: 'CompressGeneric', output: 'CompressGenericZip', desc: 'One code path that can write 7z, Zip, Tar, GZip, BZip2, XZ — the format is a runtime parameter.' },
       { id: 'compress-7z', title: 'Create a 7z archive (format-specific API)', className: 'CompressNonGeneric7z', output: 'CompressNonGeneric7z', desc: 'The 7z-specific interface exposes format features like solid blocks and header encryption.' },
       { id: 'compress-zip', title: 'Create a Zip archive', className: 'CompressNonGenericZip', output: 'CompressNonGenericZip', desc: 'Zip-specific archive creation with per-item attributes.' },
       { id: 'compress-tar', title: 'Create a Tar archive', className: 'CompressNonGenericTar', output: 'CompressNonGenericTar', desc: 'Tar with POSIX attributes — user, group and permissions.' },
       { id: 'compress-gzip', title: 'Create a GZip archive (single stream)', className: 'CompressNonGenericGZip', output: 'CompressNonGenericGZip', desc: 'Stream formats compress exactly one item.' },
       { id: 'compress-bzip2', title: 'Create a BZip2 archive (single stream)', className: 'CompressNonGenericBZip2', output: 'CompressNonGenericBZip2', desc: 'Same single-stream model as GZip, different codec.' },
-      { id: 'compress-xz', title: 'Create an XZ archive (single stream) — new in 23.01', className: 'CompressNonGenericXz', output: 'CompressNonGenericXz', desc: 'XZ compression support is new in 23.01-2.2.' },
+      { id: 'compress-xz', title: 'Create an XZ archive (single stream)', className: 'CompressNonGenericXz', output: 'CompressNonGenericXz', desc: 'Same single-stream model as GZip and BZip2, with the LZMA2-based XZ codec.' },
       { id: 'compress-password', title: 'Create a password-protected archive', className: 'CompressWithPassword', output: 'CompressWithPassword', desc: 'Encrypt a 7z archive with a password (7z also encrypts the archive headers).' },
       { id: 'compress-message', title: 'Compress a String to a byte array', className: 'CompressMessage', output: 'CompressMessage', desc: 'Fully in-memory round trip: no files touched at all.' },
       { id: 'compress-error', title: 'Handle errors during compression', className: 'CompressWithError', output: 'CompressWithErrorErr', desc: 'What proper SevenZipException handling looks like when a callback throws.' },

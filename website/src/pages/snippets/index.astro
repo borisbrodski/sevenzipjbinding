@@ -70,7 +70,7 @@ const total = groups.reduce((n, g) => n + g.items.length, 0);
                 <div class="codebox-head">
                   <span>{it.className}.java</span>
                   <span class="head-right">
-                    <span class="badge"><span class="dot"></span> verified by {it.className}Test</span>
+                    <span class="badge"><span class="dot"></span> verified by {it.test ?? `${it.className}Test`}</span>
                     <button class="copy-btn" data-copy>Copy</button>
                   </span>
                 </div>
