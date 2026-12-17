@@ -1,0 +1,76 @@
+name: Website
+
+# Builds the Astro site (website/) and deploys it to GitHub Pages at
+# https://sevenzipjbinding.openbrod.org (custom domain configured in the repo's Pages settings).
+#   - current JavaDoc: generated here from jbinding-java/src (website/javadoc-theme/build-javadoc.sh)
+#   - historic JavaDoc: not in git; javadoc-history.tar.gz asset of the "website-javadoc-history"
+#     prerelease (refresh it after each release from website/public/javadoc-history/, see
+#     website/javadoc-theme/fetch-historic-javadoc.sh)
+# Runs on every push to master touching the site or the Java API; manual: gh workflow run website.yml
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'website/**'
+      - 'jbinding-java/src/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/website.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Current JavaDoc
+        run: JAVADOC="$JAVA_HOME/bin/javadoc" website/javadoc-theme/build-javadoc.sh
+
+      - name: Historic JavaDoc
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eux
+          gh release download website-javadoc-history -R "$GITHUB_REPOSITORY" -p javadoc-history.tar.gz -D "$RUNNER_TEMP"
+          tar xzf "$RUNNER_TEMP/javadoc-history.tar.gz" -C website/public
+          ls website/public/javadoc-history
+
+      - name: Build site
+        working-directory: website
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

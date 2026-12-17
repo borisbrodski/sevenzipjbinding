@@ -11,10 +11,10 @@ Extract and create 20+ archive formats with native performance — one small lib
 [![7-Zip engine](https://img.shields.io/badge/7--Zip%20engine-26.06-1f8ceb.svg)](https://www.7-zip.org/)
 [![macOS build](https://github.com/borisbrodski/sevenzipjbinding/actions/workflows/macos.yml/badge.svg)](https://github.com/borisbrodski/sevenzipjbinding/actions/workflows/macos.yml)
 
-[**Website**](https://sevenzipjbind.sourceforge.net/) ·
+[**Website**](https://sevenzipjbinding.openbrod.org/) ·
 [**Quick start**](#-quick-start) ·
-[**Snippets**](https://sevenzipjbind.sourceforge.net/snippets/) ·
-[**JavaDoc**](https://sevenzipjbind.sourceforge.net/javadoc/) ·
+[**Snippets**](https://sevenzipjbinding.openbrod.org/snippets/) ·
+[**JavaDoc**](https://sevenzipjbinding.openbrod.org/javadoc/) ·
 [**Download**](https://sourceforge.net/projects/sevenzipjbind/files/7-Zip-JBinding/) ·
 [**Issues**](https://github.com/borisbrodski/sevenzipjbinding/issues) ·
 [**Sponsor** ❤](https://github.com/sponsors/borisbrodski)
@@ -135,14 +135,14 @@ try (RandomAccessFile file = new RandomAccessFile("archive.7z", "r");
 
 Full, **tested** examples for extraction, compression, updating, passwords, multi‑volume archives,
 and in‑memory round‑trips are on the site:
-👉 **https://sevenzipjbind.sourceforge.net/snippets/**
+👉 **https://sevenzipjbinding.openbrod.org/snippets/**
 
 ## 📚 Documentation
 
-- **Website & guide** — https://sevenzipjbind.sourceforge.net/
-- **Code snippets** (searchable, verified) — https://sevenzipjbind.sourceforge.net/snippets/
-- **JavaDoc** (current) — https://sevenzipjbind.sourceforge.net/javadoc/
-- **JavaDoc** (older releases) — https://sevenzipjbind.sourceforge.net/javadoc-history/
+- **Website & guide** — https://sevenzipjbinding.openbrod.org/
+- **Code snippets** (searchable, verified) — https://sevenzipjbinding.openbrod.org/snippets/
+- **JavaDoc** (current) — https://sevenzipjbinding.openbrod.org/javadoc/
+- **JavaDoc** (older releases) — https://sevenzipjbinding.openbrod.org/javadoc-history/
 
 ## ✅ Requirements
 
@@ -215,6 +215,6 @@ code, or supports the project financially. A few in particular:
   cross‑platform build & test farm, and the website and docs
 
 The full credits are in [`THANKS`](THANKS), also shown on the
-[website](https://sevenzipjbind.sourceforge.net/acknowledgements/).
+[website](https://sevenzipjbinding.openbrod.org/acknowledgements/).
 
 If this library helps you, consider [sponsoring the project](https://github.com/sponsors/borisbrodski). ❤
