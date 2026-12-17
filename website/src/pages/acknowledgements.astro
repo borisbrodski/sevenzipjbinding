@@ -16,6 +16,15 @@ const thanks = readFileSync(resolve(process.cwd(), '..', 'THANKS'), 'utf8').trim
       <p class="lead">7-Zip-JBinding is free software, kept alive by the people who report problems,
         suggest improvements, contribute code, and support the project. Thank you.</p>
 
+      <div class="sponsor card">
+        <div class="kicker" style="margin-bottom:6px">Sponsor</div>
+        <h3>Daniel Wilhelm, Appwork GmbH &amp; JDownloader</h3>
+        <p>Fully sponsored the <strong>26.06-2.4</strong> release and the older macOS support, and earlier the
+          <strong>16.02-2.01</strong> release with RAR5 support. Thank you!</p>
+        <p class="sponsor-links"><a href="https://appwork.org/">appwork.org</a> ·
+          <a href="https://jdownloader.org/">jdownloader.org</a></p>
+      </div>
+
       <pre class="thanks">{thanks}</pre>
 
       <h2>Tools</h2>
@@ -44,6 +53,14 @@ const thanks = readFileSync(resolve(process.cwd(), '..', 'THANKS'), 'utf8').trim
 
   <style>
     .narrow { max-width: 820px; }
+    .sponsor {
+      margin: 8px 0 24px; padding: 22px 24px;
+      border: 1px solid rgba(232,120,40,.35);
+      background: linear-gradient(140deg, rgba(232,120,40,.10), transparent);
+    }
+    .sponsor h3 { margin: 0 0 8px; font-size: 1.2rem; }
+    .sponsor p { margin: 0 0 6px; color: var(--text-2); }
+    .sponsor .sponsor-links { margin: 8px 0 0; font-size: .9rem; }
     .thanks {
       background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius);
       padding: 20px 22px; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
