@@ -109,6 +109,7 @@ import net.sf.sevenzipjbinding.junit.misc.InStreamReadContractTest;
 import net.sf.sevenzipjbinding.junit.misc.ItemTypeTest;
 import net.sf.sevenzipjbinding.junit.misc.JniReferencesTest;
 import net.sf.sevenzipjbinding.junit.misc.ReusableBufferOutStreamTest;
+import net.sf.sevenzipjbinding.junit.misc.OutOfMemoryInCallbackTest;
 import net.sf.sevenzipjbinding.junit.misc.NativeLibraryExportsTest;
 import net.sf.sevenzipjbinding.junit.misc.PropertyIdsTest;
 import net.sf.sevenzipjbinding.junit.misc.ByteArrayStreamTest.ByteArrayStreamTestWithBufferLength1;
@@ -528,6 +529,10 @@ public class AllTestSuite extends TestSuite {
             ItemTypeTest.class, //
             ReusableBufferOutStreamTest.class, //
     };
+    /** Own bundle: ctest JUnit-low-memory runs it with -Xmx100M. */
+    static Class<?>[] lowMemoryTests = { //
+    /*    */OutOfMemoryInCallbackTest.class, //
+    };
     static Class<?>[] initStdTests = { //
     /*    */StandardInitializationTest.class, //
     };
@@ -549,6 +554,7 @@ public class AllTestSuite extends TestSuite {
         tests.put("Bad archive tests", badArchiveTests);
         tests.put("Compression tests", compressionTests);
         tests.put("Misc tests", miscTests);
+        tests.put("Low memory tests", lowMemoryTests);
     }
 
     public static Test suite() throws Exception {
