@@ -90,7 +90,7 @@ public class GarbageArchiveFileTest extends JUnitNativeTestBase<VoidContext> {
                     offset = (int) newOffset;
                     break;
                 case SEEK_CUR:
-                    offset += newOffset;
+                    offset = (int) (offset + newOffset);
                     break;
                 case SEEK_END:
                     offset = (int) (archive.length + newOffset);

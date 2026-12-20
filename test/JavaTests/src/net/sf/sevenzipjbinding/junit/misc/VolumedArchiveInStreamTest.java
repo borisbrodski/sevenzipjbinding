@@ -301,7 +301,7 @@ public abstract class VolumedArchiveInStreamTest {
             throw new Error(e);
         }
 
-        int entireSize = 0;
+        long entireSize = 0;
         for (int i = 0; i < streamSizes.length; i++) {
             entireSize += streamSizes[i];
         }
@@ -410,7 +410,7 @@ public abstract class VolumedArchiveInStreamTest {
                 return null;
             }
 
-            int initialOffset = 0;
+            long initialOffset = 0;
             for (int i = 1; i < index; i++) {
                 initialOffset += streamSizes[i - 1];
             }
