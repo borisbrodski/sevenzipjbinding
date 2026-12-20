@@ -69,6 +69,9 @@ STDMETHODIMP CPPToJavaArchiveExtractCallback::GetStream(UInt32 index,
     TRACE_OBJECT_CALL("GetStream");
 
     JNIEnvInstance jniEnvInstance(_jbindingSession);
+    if (!jniEnvInstance.isValid()) {
+        return E_OUTOFMEMORY; // 7-Zip thread not attached to the VM: Java heap full
+    }
 
     if (outStream) {
         *outStream = NULL;
@@ -105,6 +108,9 @@ STDMETHODIMP CPPToJavaArchiveExtractCallback::PrepareOperation(Int32 askExtractM
     TRACE_OBJECT_CALL("PrepareOperation");
 
     JNIEnvInstance jniEnvInstance(_jbindingSession);
+    if (!jniEnvInstance.isValid()) {
+        return E_OUTOFMEMORY; // 7-Zip thread not attached to the VM: Java heap full
+    }
 
     jobject askExtractModeObject = jni::ExtractAskMode::getExtractAskModeByIndex(jniEnvInstance,
             (jint) askExtractMode);
@@ -124,6 +130,9 @@ STDMETHODIMP CPPToJavaArchiveExtractCallback::SetOperationResult(Int32 resultEOp
     TRACE_OBJECT_CALL("SetOperationResult");
 
     JNIEnvInstance jniEnvInstance(_jbindingSession);
+    if (!jniEnvInstance.isValid()) {
+        return E_OUTOFMEMORY; // 7-Zip thread not attached to the VM: Java heap full
+    }
 
     jobject resultEOperationResultObject = jni::ExtractOperationResult::getOperationResult(
             jniEnvInstance, (jint) resultEOperationResult);
@@ -144,6 +153,9 @@ STDMETHODIMP CPPToJavaArchiveExtractCallback::ReportExtractResult(UInt32 indexTy
     TRACE_OBJECT_CALL("ReportExtractResult");
     
     JNIEnvInstance jniEnvInstance(_jbindingSession);
+    if (!jniEnvInstance.isValid()) {
+        return E_OUTOFMEMORY; // 7-Zip thread not attached to the VM: Java heap full
+    }
 
     // Convert indexType to Java enum
     jobject indexTypeObject = jni::ReportExtractResultIndexType::getIndexType(jniEnvInstance, (jint) indexType);

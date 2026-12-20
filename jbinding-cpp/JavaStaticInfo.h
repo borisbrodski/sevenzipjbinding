@@ -880,12 +880,9 @@ class JMethod {
     char const * _signature;
     bool _isStatic;
     jmethodID _jmethodID;
-    bool  isInitialized;
-    PlatformCriticalSection _initCriticalSection;
 protected:
     JMethod(char const * name, char const * signature, bool isStatic = false) :
         _name(name), _signature(signature), _isStatic(isStatic), _jmethodID(NULL) {
-        isInitialized = false;
     }
 public:
     jmethodID getMethodID(JNIEnv * env, jclass jclazz) {
@@ -916,7 +913,6 @@ public:
         return _jmethodID != NULL;
     }
 private:
-    void initMethodIDIfNecessary(JNIEnv * env, jclass jclazz);
     void initMethodID(JNIEnv * env, jclass jclazz);
 };
 

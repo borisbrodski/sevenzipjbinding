@@ -25,7 +25,9 @@ protected:
         TRACE_OBJECT_CALL("~CPPToJavaAbstract");
 
         JNIEnvInstance jniEnvInstance(_jbindingSession);
-        jniEnvInstance->DeleteGlobalRef(_javaImplementation);
+        if (jniEnvInstance.isValid()) { // else: thread not attached (heap full), leak the global reference
+            jniEnvInstance->DeleteGlobalRef(_javaImplementation);
+        }
     }
 };
 

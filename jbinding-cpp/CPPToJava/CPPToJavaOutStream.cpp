@@ -10,6 +10,9 @@ STDMETHODIMP CPPToJavaOutStream::Seek(Int64 offset, UInt32 seekOrigin, UInt64 *n
     TRACE("SEEK(offset=" << offset << ", origin=" << seekOrigin << ")");
 
     JNIEnvInstance jniEnvInstance(_jbindingSession);
+    if (!jniEnvInstance.isValid()) {
+        return E_OUTOFMEMORY; // 7-Zip thread not attached to the VM: Java heap full
+    }
 
     if (newPosition) {
         *newPosition = 0;
@@ -37,6 +40,9 @@ STDMETHODIMP CPPToJavaOutStream::SetSize(UInt64 newSize) noexcept {
 	TRACE("SetSize(size=" << newSize << ')');
 
     JNIEnvInstance jniEnvInstance(_jbindingSession);
+    if (!jniEnvInstance.isValid()) {
+        return E_OUTOFMEMORY; // 7-Zip thread not attached to the VM: Java heap full
+    }
 
 	_iOutStream->setSize(jniEnvInstance, _javaImplementation, (jlong)newSize);
 

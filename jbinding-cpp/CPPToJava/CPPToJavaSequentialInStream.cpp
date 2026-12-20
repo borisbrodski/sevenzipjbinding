@@ -9,6 +9,9 @@ STDMETHODIMP CPPToJavaSequentialInStream::Read(void *data, UInt32 size, UInt32 *
     TRACE_OBJECT_CALL("Read");
 
     JNIEnvInstance jniEnvInstance(_jbindingSession);
+    if (!jniEnvInstance.isValid()) {
+        return E_OUTOFMEMORY; // 7-Zip thread not attached to the VM: Java heap full
+    }
 
     if (processedSize) {
     	*processedSize = 0;

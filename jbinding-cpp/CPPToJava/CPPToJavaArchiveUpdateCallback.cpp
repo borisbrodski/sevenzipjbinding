@@ -63,6 +63,9 @@ UInt32 *indexInArchive /* -1 if there is no in archive, or if doesn't matter */
     TRACE_OBJECT_CALL("GetUpdateItemInfo");
 
     JNIEnvInstance jniEnvInstance(_jbindingSession);
+    if (!jniEnvInstance.isValid()) {
+        return E_OUTOFMEMORY; // 7-Zip thread not attached to the VM: Java heap full
+    }
 
     LONG result = getOrUpdateOutItem(jniEnvInstance, index);
     if (result) {
@@ -220,6 +223,9 @@ STDMETHODIMP CPPToJavaArchiveUpdateCallback::GetProperty(UInt32 index, PROPID pr
 
     TRACE_OBJECT_CALL("GetProperty");
     JNIEnvInstance jniEnvInstance(_jbindingSession);
+    if (!jniEnvInstance.isValid()) {
+        return E_OUTOFMEMORY; // 7-Zip thread not attached to the VM: Java heap full
+    }
 
     if (!value) {
         return S_OK;
@@ -322,6 +328,9 @@ STDMETHODIMP CPPToJavaArchiveUpdateCallback::GetProperty(UInt32 index, PROPID pr
 STDMETHODIMP CPPToJavaArchiveUpdateCallback::GetStream(UInt32 index, ISequentialInStream **inStream) noexcept {
     TRACE_OBJECT_CALL("GetStream");
     JNIEnvInstance jniEnvInstance(_jbindingSession);
+    if (!jniEnvInstance.isValid()) {
+        return E_OUTOFMEMORY; // 7-Zip thread not attached to the VM: Java heap full
+    }
 
     if (!inStream) {
         return S_OK;
@@ -359,6 +368,9 @@ STDMETHODIMP CPPToJavaArchiveUpdateCallback::GetStream(UInt32 index, ISequential
 STDMETHODIMP CPPToJavaArchiveUpdateCallback::SetOperationResult(Int32 operationResult) noexcept {
     TRACE_OBJECT_CALL("SetOperationResult");
     JNIEnvInstance jniEnvInstance(_jbindingSession);
+    if (!jniEnvInstance.isValid()) {
+        return E_OUTOFMEMORY; // 7-Zip thread not attached to the VM: Java heap full
+    }
 
     jboolean operationResultBoolean = (operationResult == NArchive::NUpdate::NOperationResult::kOK);
 
@@ -384,6 +396,9 @@ STDMETHODIMP CPPToJavaArchiveUpdateCallback::CryptoGetTextPassword(BSTR *passwor
 STDMETHODIMP CPPToJavaArchiveUpdateCallback::CryptoGetTextPassword2(Int32 *passwordIsDefined, BSTR *password) noexcept {
     TRACE_OBJECT_CALL("CryptoGetTextPassword");
     JNIEnvInstance jniEnvInstance(_jbindingSession);
+    if (!jniEnvInstance.isValid()) {
+        return E_OUTOFMEMORY; // 7-Zip thread not attached to the VM: Java heap full
+    }
 
     if (!_isICryptoGetTextPasswordImplemented) {
         if (passwordIsDefined) {

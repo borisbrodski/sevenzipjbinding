@@ -134,24 +134,6 @@ void setContextClassLoader(JNIEnv * env, jobject classLoader) {
     env->DeleteLocalRef(thread);
 }
 
-void JMethod::initMethodIDIfNecessary(JNIEnv * env, jclass jclazz) {
-	if (isInitialized) {
-		return;
-	}
-
-	_initCriticalSection.Enter();
-
-	if (isInitialized) {
-		return;
-	}
-
-	initMethodID(env, jclazz);
-	isInitialized = true;
-
-	_initCriticalSection.Leave();
-
-}
-
 void JMethod::initMethodID(JNIEnv * env, jclass jclazz) {
 	TRACE("Getting method id for " << *this);
 	if (_isStatic) {

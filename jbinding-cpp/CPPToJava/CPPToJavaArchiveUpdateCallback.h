@@ -51,7 +51,9 @@ public:
         // 7-Zip calls the update callback from its worker threads too, where the local reference
         // to the OutArchiveImpl passed to nativeUpdateItems() isn't valid: keep a global one.
         JNIEnvInstance jniEnvInstance(_jbindingSession);
-        jniEnvInstance->DeleteGlobalRef(_outArchive);
+        if (jniEnvInstance.isValid()) { // else: thread not attached (heap full), leak the global reference
+            jniEnvInstance->DeleteGlobalRef(_outArchive);
+        }
     }
 
     // STDMETHOD(GetUpdateItemInfo)(UInt32 index, Int32 *newData, /*1 - new data, 0 - old data */

@@ -1,6 +1,23 @@
 7-Zip-JBinding ChangeLog
 ========================
 
+Release - next (in development)
+
+	* Fixed: JVM abort instead of an OutOfMemoryError when the Java heap ran
+	  out during an operation (a callback or stream allocating, or the binding
+	  allocating for a callback). Two places called FATAL:
+	  - after the operation, building the SevenZipException that wraps the
+	    exceptions thrown during it failed for lack of memory ("Out of memory
+	    during method lookup: '<init>'", "assertNoExceptionOnJniCallOriginalEnv():
+	    Unexpected exception occurs"). Now the first exception thrown during
+	    the operation is thrown as is (usually the OutOfMemoryError);
+	  - a 7-Zip worker thread could not be attached to the JVM, because that
+	    creates a java.lang.Thread ("Can't attach current thread ... to the
+	    VM"). The callback now returns E_OUTOFMEMORY to 7-Zip and the error is
+	    reported to the calling Java thread.
+	  New test bundle JUnit-low-memory (-Xmx100M) fills the heap at every
+	  callback of open, extract and create.
+
 Release - 26.06-2.4 (application class loaders: Spring Boot, servlet containers, OSGi)
 
 	* Fixed: JVM abort when 7-Zip-JBinding is loaded by a class loader the

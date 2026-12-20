@@ -136,6 +136,64 @@ jobject JBindingSession::findContextClassLoader() {
     return NULL;
 }
 
+/**
+ * Throw a SevenZipException with the error message and the thrown exceptions as causes. This may run with a full
+ * Java heap (the reason the operation failed): if building the SevenZipException fails, throw the first exception
+ * that was thrown during the call instead, or the OutOfMemoryError itself. Never abort the JVM here.
+ */
+void JNINativeCallContext::throwSevenZipException() {
+    JNIEnv * env = _jniCallOriginalEnv;
+    jthrowable sevenZipException = NULL;
+    jstring message;
+    if (_errorMessage) {
+        message = env->NewStringUTF(_errorMessage);
+    } else {
+        message = env->NewStringUTF("One or multiple exceptions without specific error message were thrown. "
+                "See multiple 'caused by' exceptions for more information.");
+    }
+    if (message && !exceptionPendingOnJniCallOriginalEnv()) {
+        sevenZipException = static_cast<jthrowable> (jni::SevenZipException::newInstance(env, message));
+        env->DeleteLocalRef(message);
+    }
+    bool ok = sevenZipException && !exceptionPendingOnJniCallOriginalEnv();
+    if (ok && _firstThrownException) {
+        jobject result = jni::SevenZipException::initCause(env, sevenZipException, _firstThrownException);
+        ok = !exceptionPendingOnJniCallOriginalEnv();
+        if (result) {
+            env->DeleteLocalRef(result);
+        }
+    }
+    if (ok && _lastThrownException) {
+        jni::SevenZipException::setCauseLastThrown(env, sevenZipException, _lastThrownException);
+        ok = !exceptionPendingOnJniCallOriginalEnv();
+    }
+    if (ok && _firstThrownExceptionInOtherThread) {
+        jni::SevenZipException::setCauseFirstPotentialThrown(env, sevenZipException,
+                _firstThrownExceptionInOtherThread);
+        ok = !exceptionPendingOnJniCallOriginalEnv();
+    }
+    if (ok && _lastThrownExceptionInOtherThread) {
+        jni::SevenZipException::setCauseLastPotentialThrown(env, sevenZipException,
+                _lastThrownExceptionInOtherThread);
+        ok = !exceptionPendingOnJniCallOriginalEnv();
+    }
+    if (ok) {
+        env->Throw(sevenZipException);
+        env->DeleteLocalRef(sevenZipException);
+        return;
+    }
+
+    // Out of memory (JNI functions fail only for that here): keep it pending unless there is a better exception
+    jthrowable fallback = _firstThrownException ? _firstThrownException : _firstThrownExceptionInOtherThread;
+    if (fallback) {
+        env->ExceptionClear();
+        env->Throw(fallback);
+    }
+    if (sevenZipException) {
+        env->DeleteLocalRef(sevenZipException);
+    }
+}
+
 JNINativeCallContext::~JNINativeCallContext() {
     _jbindingSession.unregisterNativeContext(*this);
     if (_contextClassLoader) {
@@ -154,41 +212,7 @@ JNINativeCallContext::~JNINativeCallContext() {
     } else {
         if (_errorMessage || _firstThrownException || _lastThrownException
                 || _firstThrownExceptionInOtherThread || _lastThrownExceptionInOtherThread) {
-            jthrowable sevenZipException;
-            jstring message;
-            if (_errorMessage) {
-                message = _jniCallOriginalEnv->NewStringUTF(_errorMessage);
-            } else {
-                message = _jniCallOriginalEnv->NewStringUTF(
-                        "One or multiple exceptions without specific error message were thrown. "
-                            "See multiple 'caused by' exceptions for more information.");
-            }
-            sevenZipException = static_cast<jthrowable> (jni::SevenZipException::newInstance(
-                    _jniCallOriginalEnv, message));
-            assertNoExceptionOnJniCallOriginalEnv();
-
-            if (_firstThrownException) {
-                jni::SevenZipException::initCause(_jniCallOriginalEnv, sevenZipException,
-                        _firstThrownException);
-                assertNoExceptionOnJniCallOriginalEnv();
-            }
-
-            if (_lastThrownException) {
-                jni::SevenZipException::setCauseLastThrown(_jniCallOriginalEnv, sevenZipException,
-                        _lastThrownException);
-                assertNoExceptionOnJniCallOriginalEnv();
-            }
-            if (_firstThrownExceptionInOtherThread) {
-                jni::SevenZipException::setCauseFirstPotentialThrown(_jniCallOriginalEnv,
-                        sevenZipException, _firstThrownExceptionInOtherThread);
-                assertNoExceptionOnJniCallOriginalEnv();
-            }
-            if (_lastThrownExceptionInOtherThread) {
-                jni::SevenZipException::setCauseLastPotentialThrown(_jniCallOriginalEnv,
-                        sevenZipException, _lastThrownExceptionInOtherThread);
-                assertNoExceptionOnJniCallOriginalEnv();
-            }
-            _jniCallOriginalEnv->Throw(sevenZipException);
+            throwSevenZipException();
         }
     }
 

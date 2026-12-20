@@ -36,7 +36,9 @@ public:
   virtual ~CPPToJavaSequentialOutStream() {
     if (_buffer) {
       JNIEnvInstance jniEnvInstance(_jbindingSession);
-      jniEnvInstance->DeleteGlobalRef(_buffer);
+      if (jniEnvInstance.isValid()) { // else: thread not attached (heap full), leak the global reference
+        jniEnvInstance->DeleteGlobalRef(_buffer);
+      }
     }
   }
 

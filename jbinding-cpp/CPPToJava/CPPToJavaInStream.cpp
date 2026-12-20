@@ -13,6 +13,9 @@ STDMETHODIMP CPPToJavaInStream::Seek(Int64 offset, UInt32 seekOrigin, UInt64 *ne
     TRACE("SEEK(offset=" << offset << ", origin=" << seekOrigin << ")");
 
     JNIEnvInstance jniEnvInstance(_jbindingSession);
+    if (!jniEnvInstance.isValid()) {
+        return E_OUTOFMEMORY; // 7-Zip thread not attached to the VM: Java heap full
+    }
 
     if (newPosition) {
         *newPosition = 0;

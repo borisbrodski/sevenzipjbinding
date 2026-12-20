@@ -16,6 +16,9 @@ STDMETHODIMP CPPToJavaSequentialOutStream::Write(const void *data, UInt32 size,
     }
 
     JNIEnvInstance jniEnvInstance(_jbindingSession);
+    if (!jniEnvInstance.isValid()) {
+        return E_OUTOFMEMORY; // 7-Zip thread not attached to the VM: Java heap full
+    }
 
     jint result;
     if (_iReusableBufferOutStream) {

@@ -7,6 +7,9 @@ STDMETHODIMP CPPToJavaArchiveOpenCallback::SetCompleted(const UInt64 *files, con
     TRACE_OBJECT_CALL("SetCompleted");
 
     JNIEnvInstance jniEnvInstance(_jbindingSession);
+    if (!jniEnvInstance.isValid()) {
+        return E_OUTOFMEMORY; // 7-Zip thread not attached to the VM: Java heap full
+    }
 
     jobject filesLongObject = NULL;
     jobject bytesLongObject = NULL;
@@ -44,6 +47,9 @@ STDMETHODIMP CPPToJavaArchiveOpenCallback::SetTotal(const UInt64 *files, const U
     TRACE_OBJECT_CALL("SetTotal");
 
     JNIEnvInstance jniEnvInstance(_jbindingSession);
+    if (!jniEnvInstance.isValid()) {
+        return E_OUTOFMEMORY; // 7-Zip thread not attached to the VM: Java heap full
+    }
 
     jobject filesLongObject = NULL;
     jobject bytesLongObject = NULL;

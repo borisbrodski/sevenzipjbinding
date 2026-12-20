@@ -112,8 +112,19 @@ private:
         va_end(args);
     }
 
+    void reportError(const int hresult, const char * fmt, ...) {
+        va_list args;
+        va_start(args, fmt);
+        vReportError(hresult, fmt, args);
+        va_end(args);
+    }
+
     void vReportError(const int hresult, const char * fmt, va_list args);
 
+    /**
+     * Returns the JNIEnv of the current thread, attaching it if necessary. Returns NULL with
+     * *jniNativeCallContext == NULL if the thread can't be attached (out of memory): no endCallback() then.
+     */
     JNIEnv * beginCallback(JNINativeCallContext ** jniNativeCallContext) {
         _threadContextMapCriticalSection.Enter();
         ThreadContext & threadContext = _threadContextMap[PlatformGetCurrentThreadId()];
@@ -131,11 +142,22 @@ private:
             jint result;
             if ((result = _vm->AttachCurrentThread((void**) &threadContext._env, NULL))
                     || threadContext._env == NULL) {
+                // Attaching creates a java.lang.Thread: fails if the Java heap is full. Don't abort the JVM:
+                // the callback returns E_OUTOFMEMORY to 7-Zip (JNIEnvInstance::isValid()) and the Java thread
+                // that started the operation gets the error.
                 TRACE("New thread couldn't be attached: " << result)
-                // throw SevenZipException("Can't attach current thread (id: %i) to the VM", currentThreadId);
-                // TODO Decide, what to do with it
-                fatal("Can't attach current thread (id: %i) to the VM",
-                        PlatformGetCurrentThreadId());
+                threadContext._env = NULL;
+#ifdef USE_MY_ASSERTS
+                _attachedThreadCountCriticalSection.Enter();
+                _attachedThreadCount--;
+                _attachedThreadCountCriticalSection.Leave();
+#endif
+                reportError(E_OUTOFMEMORY, "Can't attach a 7-Zip thread to the Java VM (out of memory?)");
+                _threadContextMapCriticalSection.Enter();
+                _threadContextMap.erase(PlatformGetCurrentThreadId());
+                _threadContextMapCriticalSection.Leave();
+                *jniNativeCallContext = NULL;
+                return NULL;
             }
             threadContext._wasAttached = true;
             TRACE("Thread attached. New env=" << (void *)threadContext._env);
@@ -262,13 +284,11 @@ class JNINativeCallContext {
         }
     }
 
-    void assertNoExceptionOnJniCallOriginalEnv() {
+    bool exceptionPendingOnJniCallOriginalEnv() {
         jni::prepareExceptionCheck(_jniCallOriginalEnv);
-        if (_jniCallOriginalEnv->ExceptionCheck()) {
-            // TODO Print unexpected exception
-            fatal("assertNoExceptionOnJniCallOriginalEnv(): Unexpected exception occurs.");
-        }
+        return _jniCallOriginalEnv->ExceptionCheck();
     }
+    void throwSevenZipException();
 public:
 
     JNINativeCallContext(JBindingSession & _jbindingSession, JNIEnv * initEnv) :
@@ -338,8 +358,12 @@ class JNIEnvInstance {
         MY_ASSERT(_isCallback);
 
         _env = _jbindingSession.beginCallback(&_jniNativeCallContext);
+        if (!_env && !_jniNativeCallContext) {
+            // The thread couldn't be attached to the VM (out of memory): isValid() == false
+            _isCallback = false;
+            return;
+        }
         if (!_env) {
-            MY_ASSERT(_jniNativeCallContext);
             _env = _jniNativeCallContext->_jniCallOriginalEnv;
             MY_ASSERT(_env);
         }
@@ -361,6 +385,15 @@ public:
             _jbindingSession.endCallback();
             MY_ASSERT(_env);
         }
+    }
+
+    /**
+     * False if the current (7-Zip) thread couldn't be attached to the Java VM, because the Java heap is full. The
+     * error is already reported to the Java thread that started the operation. Callbacks must return
+     * E_OUTOFMEMORY without any JNI call; destructors skip their JNI cleanup.
+     */
+    bool isValid() {
+        return _env != NULL;
     }
 
     bool exceptionCheck() {
@@ -419,7 +452,9 @@ protected:
 
     ~AbstractJavaCallback() {
         JNIEnvInstance jniEnvInstance(_jbindingSession);
-        jniEnvInstance->DeleteGlobalRef(_implementation);
+        if (jniEnvInstance.isValid()) {
+            jniEnvInstance->DeleteGlobalRef(_implementation);
+        }
     }
 
 };
