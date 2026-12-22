@@ -40,6 +40,31 @@ public class JNIToolsTest extends JUnitNativeTestBase<VoidContext> {
 
     private native boolean finalClassIsAssignableFromInstanceOf(Class<?> clazz);
 
+    private native Object nativeCallFailingInitClass(int member);
+
+    /**
+     * A method lookup initializes the class. Its static initializer may fail, e.g. on Android with an
+     * {@link OutOfMemoryError} when the heap is full. The exception must reach Java: up to 26.06-2.4 the native layer
+     * called <code>FATAL()</code> and aborted the JVM ("Out of memory during method lookup", "Unknown exception").
+     */
+    @Test
+    @DebugModeOnly
+    public void failingStaticInitializerThrowsInJava() {
+        for (int round = 0; round < 2; round++) {
+            for (int member = 0; member < 3; member++) {
+                try {
+                    nativeCallFailingInitClass(member);
+                    fail("Exception expected (member " + member + ")");
+                } catch (OutOfMemoryError e) {
+                    assertTrue(e.getMessage(), e.getMessage().startsWith("Simulated:"));
+                } catch (NoClassDefFoundError e) {
+                    // Every use after the first failed initialization
+                    assertTrue(e.toString(), e.toString().contains("JTestFailingInitClass"));
+                }
+            }
+        }
+    }
+
     @Test
     @DebugModeOnly
     public void testAbstractClassStatic() {

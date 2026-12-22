@@ -648,7 +648,13 @@ public class VirtualContent {
 
     public void updateItemContentByPath(String itemToUpdatePath, byte[] newContent) {
         int index = getIndexByPath(itemToUpdatePath);
-        itemList.get(index).blob = new ByteArrayStream(newContent, true);
+        Item item = itemList.get(index);
+        item.blob = new ByteArrayStream(newContent, true);
+        // A link has no content: new content makes it a regular file
+        item.symLink = null;
+        item.symLinkSet = false;
+        item.hardLink = null;
+        item.hardLinkSet = false;
     }
 
     public void updateItemPathByPath(String itemToUpdatePath, String newPath) {

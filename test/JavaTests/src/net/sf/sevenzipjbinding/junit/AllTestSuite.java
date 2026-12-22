@@ -68,6 +68,7 @@ import net.sf.sevenzipjbinding.junit.compression.StandaloneUpdateNonGenericBZip2
 import net.sf.sevenzipjbinding.junit.compression.StandaloneUpdateNonGenericXzTest;
 import net.sf.sevenzipjbinding.junit.compression.StandaloneUpdateNonGenericGZipTest;
 import net.sf.sevenzipjbinding.junit.compression.StandaloneUpdateNonGenericTarTest;
+import net.sf.sevenzipjbinding.junit.compression.UpdateTarLinksTest;
 import net.sf.sevenzipjbinding.junit.compression.StandaloneUpdateNonGenericZipTest;
 import net.sf.sevenzipjbinding.junit.compression.TraceCompressionTest;
 import net.sf.sevenzipjbinding.junit.compression.UpdateMultipleFilesGeneric7zPassHeaderTest;
@@ -458,6 +459,7 @@ public class AllTestSuite extends TestSuite {
             StandaloneUpdateArchiveUpdatePropertiesTest.class, //
             StandaloneUpdateNonGeneric7zTest.class, //
             StandaloneUpdateNonGenericTarTest.class, //
+            UpdateTarLinksTest.class, //
             StandaloneUpdateNonGenericZipTest.class, //
             StandaloneUpdateNonGenericBZip2Test.class, //
             StandaloneUpdateNonGenericXzTest.class, //

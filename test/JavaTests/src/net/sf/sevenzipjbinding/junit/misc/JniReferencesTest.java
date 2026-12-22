@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
+import org.junit.BeforeClass;
 import org.junit.Test;
 
 import net.sf.sevenzipjbinding.ArchiveFormat;
@@ -38,6 +39,7 @@ import net.sf.sevenzipjbinding.SevenZip;
 import net.sf.sevenzipjbinding.SevenZipException;
 import net.sf.sevenzipjbinding.impl.OutItemFactory;
 import net.sf.sevenzipjbinding.util.ByteArrayStream;
+import net.sf.sevenzipjbinding.junit.tools.AndroidTools;
 
 /**
  * The native code must not let JNI local references pile up over the items of one native call, and must not use a
@@ -57,6 +59,11 @@ import net.sf.sevenzipjbinding.util.ByteArrayStream;
  * startup of old Windows JDK 8 builds) doesn't count.
  */
 public class JniReferencesTest {
+    @BeforeClass
+    public static void notOnAndroid() {
+        AndroidTools.assumeNotAndroid("starts child JVMs");
+    }
+
     private static final int ITEM_COUNT = 300;
     private static final String CHILD_OK = "CHILD-OK";
     private static final long CHILD_TIMEOUT_SECONDS = 300;

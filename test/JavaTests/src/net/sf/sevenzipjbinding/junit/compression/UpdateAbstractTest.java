@@ -192,6 +192,11 @@ public abstract class UpdateAbstractTest<T extends IOutItemBase>
 
             if (change != null && change.newContent != null) {
                 outItem.setDataSize((long) change.newContent.length);
+                if (outItem.getArchiveFormat() == ArchiveFormat.TAR) {
+                    // New content replaces a link with a regular file (see VirtualContent.updateItemContentByPath)
+                    outItem.setPropertySymLink(null);
+                    outItem.setPropertyHardLink(null);
+                }
             }
 
             if (change != null) {
@@ -228,7 +233,7 @@ public abstract class UpdateAbstractTest<T extends IOutItemBase>
                     outItem.setPropertyLastAccessTime(accessTime);
                 }
                 Boolean isAnti = (Boolean) change.propertyChangeMap.get(PropID.IS_ANTI);
-                if (accessTime != null) {
+                if (isAnti != null) {
                     outItem.setPropertyIsAnti(isAnti);
                 }
             }
@@ -480,6 +485,8 @@ public abstract class UpdateAbstractTest<T extends IOutItemBase>
         outItem.setPropertyPath(delegateOutItem.getPropertyPath());
         outItem.setPropertyUser(delegateOutItem.getPropertyUser());
         outItem.setPropertyGroup(delegateOutItem.getPropertyGroup());
+        outItem.setPropertySymLink(delegateOutItem.getPropertySymLink());
+        outItem.setPropertyHardLink(delegateOutItem.getPropertyHardLink());
     }
 
     protected void copyFromDelegateZip(IOutItemZip outItem, IOutItemAllFormats delegateOutItem) {

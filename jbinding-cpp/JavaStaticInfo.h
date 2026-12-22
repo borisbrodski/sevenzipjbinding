@@ -119,6 +119,17 @@
 #define _JT_RETURN_RESULT_ByteArray             return __result;
 #define _JT_RETURN_RESULT_Void
 
+// Return value of a call that didn't happen because its method couldn't be looked up: the exception of the lookup
+// (e.g. an OutOfMemoryError of a class initializer) is pending, the caller checks for it as after any call.
+#define _JT_NO_CALL_RESULT_String               NULL
+#define _JT_NO_CALL_RESULT_Long                 0
+#define _JT_NO_CALL_RESULT_Int                  0
+#define _JT_NO_CALL_RESULT_Boolean              JNI_FALSE
+#define _JT_NO_CALL_RESULT_Class                NULL
+#define _JT_NO_CALL_RESULT_Object               NULL
+#define _JT_NO_CALL_RESULT_ByteArray            NULL
+#define _JT_NO_CALL_RESULT_Void
+
 #define _JT_ENV_VIRTUAL_CALL_Int                CallIntMethod
 #define _JT_ENV_VIRTUAL_CALL_Long               CallLongMethod
 #define _JT_ENV_VIRTUAL_CALL_Boolean            CallBooleanMethod
@@ -413,9 +424,14 @@
             CHECK_OBJECT_CLASS(__env, &_instance, __obj)                                        \
             TRACE_JNI_CALLING(&_instance, name, sig)                                            \
             jclass __clazz = _instance.getJClass(__env);                                        \
+            jmethodID __methodID = _instance._JT_METHOD_OBJECT(name).getMethodID(__env, __clazz); \
+            if (!__methodID) {                                                                  \
+                expectExceptionCheck(__env);                                                    \
+                return _JT_NO_CALL_RESULT_##ret_type;                                           \
+            }                                                                               \
             _JT_CALL_AND_ASSIGN_TO_RESULT(ret_type,                                             \
                 __env->_JT_ENV_NON_VIRTUAL_CALL_##ret_type(__obj, __clazz,                      \
-                    _instance._JT_METHOD_OBJECT(name).getMethodID(__env, __clazz) param_list))  \
+                    __methodID param_list))                                                     \
             TRACE_JNI_CALLED(&_instance, name, sig)                                             \
             expectExceptionCheck(__env);                                                        \
             _JT_RETURN_RESULT_##ret_type                                                        \
@@ -446,9 +462,14 @@
             CHECK_OBJECT_CLASS(__env, &_instance, __obj)                                        \
             TRACE_JNI_CALLING(&_instance, name, sig)                                            \
             jclass __clazz = _instance.getJClass(__env);                                        \
+            jmethodID __methodID = _instance._JT_METHOD_OBJECT(name).getMethodID(__env, __clazz); \
+            if (!__methodID) {                                                                  \
+                expectExceptionCheck(__env);                                                    \
+                return _JT_NO_CALL_RESULT_##ret_type;                                           \
+            }                                                                               \
             _JT_CALL_AND_ASSIGN_TO_RESULT_##ret_type(                                           \
                 __env->_JT_ENV_VIRTUAL_CALL_##ret_type(__obj,                                   \
-                    _instance._JT_METHOD_OBJECT(name).getMethodID(__env, __clazz) param_list))  \
+                    __methodID param_list))                                                     \
             TRACE_JNI_CALLED(&_instance, name, sig)                                             \
             expectExceptionCheck(__env);                                                        \
             _JT_RETURN_RESULT_##ret_type                                                        \
@@ -478,9 +499,14 @@
         static _JT_CTYPE_##ret_type name(JNIEnv * __env param_def) {                            \
             TRACE_JNI_CALLING(&_instance, name, sig)                                            \
             jclass __clazz = _instance.getJClass(__env);                                        \
+            jmethodID __methodID = _instance._JT_METHOD_OBJECT(name).getMethodID(__env, __clazz); \
+            if (!__methodID) {                                                                  \
+                expectExceptionCheck(__env);                                                    \
+                return _JT_NO_CALL_RESULT_##ret_type;                                           \
+            }                                                                               \
             _JT_CALL_AND_ASSIGN_TO_RESULT_##ret_type(                                           \
                 __env->_JT_ENV_STATIC_CALL_##ret_type(__clazz,                                  \
-                    _instance._JT_METHOD_OBJECT(name).getMethodID(__env, __clazz) param_list))  \
+                    __methodID param_list))                                                     \
             TRACE_JNI_CALLED(&_instance, name, sig)                                             \
             expectExceptionCheck(__env);                                                        \
             _JT_RETURN_RESULT_##ret_type                                                        \
@@ -576,9 +602,13 @@
         _JT_CTYPE_##ret_type name(JNIEnv * __env, jobject __object param_def) {                 \
             CHECK_OBJECT_CLASS(__env, this, __object)                                           \
             TRACE_JNI_CALLING(this, name, sig)                                                  \
+            jmethodID __methodID = _JT_METHOD_OBJECT(name).getMethodID(__env, getJClass());     \
+            if (!__methodID) {                                                                  \
+                expectExceptionCheck(__env);                                                    \
+                return _JT_NO_CALL_RESULT_##ret_type;                                           \
+            }                                                                               \
             _JT_CALL_AND_ASSIGN_TO_RESULT_##ret_type(                                           \
-                    __env->_JT_ENV_VIRTUAL_CALL_##ret_type(__object,                            \
-                        _JT_METHOD_OBJECT(name).getMethodID(__env, getJClass()) param_list))    \
+                    __env->_JT_ENV_VIRTUAL_CALL_##ret_type(__object, __methodID param_list))    \
             TRACE_JNI_CALLED(this, name, sig)                                                   \
             expectExceptionCheck(__env);                                                        \
             _JT_RETURN_RESULT_##ret_type                                                        \
@@ -605,14 +635,18 @@
     public:                                                                                     \
         static jobject newInstance(JNIEnv * env param_def) {                                    \
             jclass clazz = _instance.getJClass(env);                                            \
-            jobject __result = env->NewObject(clazz, _instance._JT_METHOD_OBJECT(name)          \
-                                    .getMethodID(env, clazz) param_list);                       \
+            jmethodID __methodID = _instance._JT_METHOD_OBJECT(name).getMethodID(env, clazz);   \
+            if (!__methodID) {                                                                  \
+                expectExceptionCheck(env);                                                      \
+                return NULL;                                                                \
+            }                                                                               \
+            jobject __result = env->NewObject(clazz, __methodID param_list);                    \
             expectExceptionCheck(env);                                                          \
             return __result;                                                                    \
         }
 // TODO Log constructor calls
 
-//            _JT_CALL_AND_ASSIGN_TO_RESULT_##ret_type(                               \
+//            _JT_CALL_AND_ASSIGN_TO_RESULT_##ret_type(                                         \
 //                env->_JT_ENV_VIRTUAL_CALL_##ret_type(object,                    \
 //                    _instance.JNI_INNER_CLASSINSTANCE(name).getMethodID(env, clazz), args))
 //            CHECK_OBJECT_CLASS(env, &_instance, object)                         \
@@ -748,8 +782,10 @@ public:
     static jobject _newInstance(JNIEnv * env) {
         jclass clazz = _instance.getJClass(env);
         jmethodID defaultConstructor = _instance._defaultConstructor.getMethodID(env, clazz);
-        FATALIF1(defaultConstructor == NULL, "Class '%s' has no default constructor",
-                T::getName());
+        if (!defaultConstructor) {
+            expectExceptionCheck(env);
+            return NULL; // exception of the lookup pending (a missing constructor is fatal in getMethodID())
+        }
         jobject newObject = env->NewObject(clazz, defaultConstructor);
         expectExceptionCheck(env);
         return newObject;
@@ -885,8 +921,15 @@ protected:
         _name(name), _signature(signature), _isStatic(isStatic), _jmethodID(NULL) {
     }
 public:
+    /**
+     * The method ID, or NULL with the exception of the lookup pending (e.g. an OutOfMemoryError or a
+     * NoClassDefFoundError of the class initializer). A method that doesn't exist is fatal.
+     */
     jmethodID getMethodID(JNIEnv * env, jclass jclazz) {
         initMethodID(env, jclazz);
+        if (!_jmethodID && env->ExceptionCheck()) {
+            return NULL;
+        }
         if (!_jmethodID) {
             char const * javaClassName = "(error getting ObjectClass)";
             env->ExceptionClear();

@@ -600,6 +600,10 @@ ENDIF()
 
 IF(MINGW)
 #   TARGET_LINK_LIBRARIES(7-Zip-JBinding c)
+ELSEIF(ANDROID)
+    # Bionic has pthread and clock_gettime in libc: there is no libpthread or librt. The NDK links the C++
+    # runtime statically by default (ANDROID_STL=c++_static) and, from NDK r28, aligns for 16 KB pages.
+    TARGET_LINK_LIBRARIES(7-Zip-JBinding dl c)
 ELSE(MINGW)
     TARGET_LINK_LIBRARIES(7-Zip-JBinding dl c pthread)
     IF(NOT APPLE)

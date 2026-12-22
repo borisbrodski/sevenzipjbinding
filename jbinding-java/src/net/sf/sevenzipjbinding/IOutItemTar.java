@@ -123,7 +123,9 @@ public interface IOutItemTar extends IOutItemBase {
     public String getPropertySymLink();
 
     /**
-     * Set property {@link PropID#SYM_LINK}.
+     * Set property {@link PropID#SYM_LINK}. An item with a symbolic link stores no data: to replace a link with a
+     * regular file, set new data and set this property (and {@link #setPropertyHardLink(String)}) to
+     * <code>null</code>.
      *
      * @see PropID#SYM_LINK
      * @param symLink
@@ -140,7 +142,8 @@ public interface IOutItemTar extends IOutItemBase {
     public String getPropertyHardLink();
 
     /**
-     * Set property {@link PropID#HARD_LINK}.
+     * Set property {@link PropID#HARD_LINK}. An item with a hard link stores no data: to replace a link with a regular
+     * file, set new data and set this property (and {@link #setPropertySymLink(String)}) to <code>null</code>.
      *
      * @see PropID#HARD_LINK
      * @param hardLink

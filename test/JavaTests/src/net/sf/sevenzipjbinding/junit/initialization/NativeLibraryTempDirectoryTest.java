@@ -28,10 +28,12 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.BeforeClass;
 import org.junit.Test;
 
 import net.sf.sevenzipjbinding.SevenZip;
 import net.sf.sevenzipjbinding.SevenZipNativeInitializationException;
+import net.sf.sevenzipjbinding.junit.tools.AndroidTools;
 
 /**
  * Extraction of the native libraries into the temporary directory (<code>NativeLibraryExtractor</code>): several JVMs
@@ -45,6 +47,11 @@ import net.sf.sevenzipjbinding.SevenZipNativeInitializationException;
  * @since 26.06-2.5
  */
 public class NativeLibraryTempDirectoryTest {
+    @BeforeClass
+    public static void notOnAndroid() {
+        AndroidTools.assumeNotAndroid("starts child JVMs that load the library from a platform jar");
+    }
+
     private static final String CHILD_OK = "CHILD-OK";
     private static final String CHILD_DIR = "CHILD-DIR ";
     private static final long CHILD_TIMEOUT_SECONDS = 300;

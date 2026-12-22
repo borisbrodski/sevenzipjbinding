@@ -214,6 +214,8 @@ public class OutItemFactory<T extends IOutItemBase> {
 
         outItem.setPropertyUser((String) inArchive.getProperty(updateOldArchiveItemIndex, PropID.USER));
         outItem.setPropertyGroup((String) inArchive.getProperty(updateOldArchiveItemIndex, PropID.GROUP));
+        outItem.setPropertySymLink((String) inArchive.getProperty(updateOldArchiveItemIndex, PropID.SYM_LINK));
+        outItem.setPropertyHardLink((String) inArchive.getProperty(updateOldArchiveItemIndex, PropID.HARD_LINK));
 
         outItem.setPropertyCreationTime((Date) inArchive.getProperty(updateOldArchiveItemIndex, PropID.CREATION_TIME));
         outItem.setPropertyLastModificationTime((Date) inArchive.getProperty(updateOldArchiveItemIndex,

@@ -10,6 +10,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Rule;
+import org.junit.rules.RuleChain;
 import org.junit.runner.RunWith;
 
 import net.sf.sevenzipjbinding.junit.junittools.MyRunner;
@@ -31,23 +32,32 @@ public class TestBase<C extends AbstractTestContext> {
 
     private static final ThreadLocal<Object> CONTEXT_THREAD_LOCAL = new ThreadLocal<Object>();
 
-    @Rule
     public RandomRule randomRule = new RandomRule();
 
-    @Rule
     public MultithreadedRule multithreadedRule = new MultithreadedRule();
 
-    @Rule
     public CloseableRule closeableRule = new CloseableRule();
 
-    @Rule
     public DebugModeOnlyTestRule debugModeOnlyTestRule = new DebugModeOnlyTestRule();
 
-    @Rule
     public AllCPPObjectsWasFreedRule allCPPObjectsWasFreedRule = new AllCPPObjectsWasFreedRule();
 
-    @Rule
     public LogTestInfoRule logTestInfoRule = new LogTestInfoRule();
+
+    /**
+     * The rules in a fixed order, outermost first. JUnit applies separate <code>@Rule</code> fields in the order
+     * reflection returns them, which is unspecified: HotSpot returns the declaration order, ART (Android) sorts by name.
+     * With {@link MultithreadedRule} outside {@link CloseableRule} and {@link AllCPPObjectsWasFreedRule}, the first
+     * test thread to finish closed the archives of the other threads ("InArchive closed", EBADF) and checked their
+     * native objects while they were still in use.
+     */
+    @Rule
+    public RuleChain ruleChain = RuleChain.outerRule(logTestInfoRule) //
+            .around(allCPPObjectsWasFreedRule) //
+            .around(debugModeOnlyTestRule) //
+            .around(closeableRule) // closes after all test threads have finished
+            .around(multithreadedRule) //
+            .around(randomRule);
 
     @BeforeClass
     public static void printTestConfiguration() throws Exception {

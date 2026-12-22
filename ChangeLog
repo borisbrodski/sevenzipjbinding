@@ -65,6 +65,47 @@ Release - next (in development)
 	  New test bundle JUnit-low-memory (-Xmx100M) fills the heap at every
 	  callback of open, extract and create.
 
+	* Fixed: JVM abort ("Out of memory during method lookup", "Unknown
+	  exception") when the native code looked up a Java method while the
+	  heap was full. On Android, GetStaticMethodID() allocates: after an
+	  OutOfMemoryError in an extract callback, the lookup for
+	  ReportExtractResultIndexType.getIndexType() failed. Found by the
+	  low-memory tests on a Galaxy Note 8, where the JVM hung instead of
+	  crashing. A failed lookup (out of memory, or a failing static
+	  initializer) no longer aborts: the call is skipped and its exception
+	  ends the operation, like an exception thrown by a callback.
+	  Regression test: JNIToolsTest.failingStaticInitializerThrowsInJava.
+
+	* Fixed: updating a Tar archive turned symbolic and hard links into empty
+	  regular files when the properties of the link item were changed (new
+	  properties, no new data, e.g. a new modification time or path):
+	  - OutItemFactory.createOutItemAndCloneProperties() didn't clone
+	    PropID.SYM_LINK and PropID.HARD_LINK;
+	  - 7-Zip (also 26.06) kept the type of a hard link, but neither its
+	    target nor asked for kpidHardLink without new data. Patched in
+	    TarUpdate.cpp: kpidHardLink is asked for like kpidSymLink, the
+	    target of a kept link is kept, and no old data is copied after the
+	    header of an item that became a link (corrupt archive before).
+	  New data for a link item replaces the link with a regular file if
+	  SYM_LINK and HARD_LINK are set to null (see IOutItemTar).
+	  Regression test: UpdateTarLinksTest. Found on Android, where the
+	  randomized update tests happened to update a link item.
+
+	* Android: 7-Zip-JBinding builds with the NDK (r28, 16 KB pages,
+	  c++_static; API 21+) and passes the test suite on a device (Galaxy
+	  Note 8, Android 9, arm64), run with dalvikvm; tests that need a
+	  desktop JVM (child JVMs, platform jars, .class files) are skipped.
+	  Build fixes: AttachCurrentThread() takes JNIEnv** in the NDK's
+	  jni.h; Bionic has no separate libpthread and librt.
+
+	* Tests: the JUnit rules ran in a different order on Android (ART sorts
+	  the @Rule fields by name): the first test thread to finish closed the
+	  archives of the others ("InArchive closed", EBADF) and repeated runs
+	  used new random data. The order is fixed now (RuleChain in TestBase).
+	  The randomized Tar update tests now expect a link to become a regular
+	  file when it gets new content. Tests that need a desktop JVM (child
+	  JVMs, platform jar, .class files) are skipped on Android.
+
 Release - 26.06-2.4 (application class loaders: Spring Boot, servlet containers, OSGi)
 
 	* Fixed: JVM abort when 7-Zip-JBinding is loaded by a class loader the

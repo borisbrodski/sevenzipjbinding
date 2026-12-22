@@ -140,7 +140,12 @@ private:
             _attachedThreadCountCriticalSection.Leave();
 #endif
             jint result;
+#ifdef __ANDROID__
+            // The NDK's jni.h declares AttachCurrentThread(JNIEnv **, void *), the JDK's (void **, void *)
+            if ((result = _vm->AttachCurrentThread(&threadContext._env, NULL))
+#else
             if ((result = _vm->AttachCurrentThread((void**) &threadContext._env, NULL))
+#endif
                     || threadContext._env == NULL) {
                 // Attaching creates a java.lang.Thread: fails if the Java heap is full. Don't abort the JVM:
                 // the callback returns E_OUTOFMEMORY to 7-Zip (JNIEnvInstance::isValid()) and the Java thread

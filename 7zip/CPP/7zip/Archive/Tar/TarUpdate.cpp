@@ -511,7 +511,23 @@ HRESULT UpdateArchive(IInStream *inStream, ISequentialOutStream *outStream,
       {
         // memcpy(item.Magic, NFileHeader::NMagic::kEmpty, 8);
         
-        if (!symLink.IsEmpty())
+        // 7-Zip-JBinding: a properties-only update lost the target of a hard link: it kept the link flag of the
+        // old item, but neither its LinkName nor asked for kpidHardLink (asked above only with new data). Ask for
+        // kpidHardLink like for kpidSymLink, and keep the target of a link whose type is kept. A link stores no
+        // data, so no old data is copied after its header either (see 'size' below).
+        AString hardLink;
+        if (symLink.IsEmpty())
+        {
+          RINOK(GetPropString(updateCallback, ui.IndexInClient, kpidHardLink, hardLink,
+              options.CodePage, options.UtfFlags, true))
+          if (!hardLink.IsEmpty())
+          {
+            item.LinkFlag = NFileHeader::NLinkFlag::kHardLink;
+            item.LinkName = hardLink;
+          }
+        }
+
+        if (!symLink.IsEmpty() || !hardLink.IsEmpty())
         {
           item.PackSize = 0;
           item.Size = 0;
@@ -519,7 +535,11 @@ HRESULT UpdateArchive(IInStream *inStream, ISequentialOutStream *outStream,
         else
         {
           if (ui.IsDir == existItem.IsDir())
+          {
             item.LinkFlag = existItem.LinkFlag;
+            if (existItem.Is_HardLink() || existItem.Is_SymLink())
+              item.LinkName = existItem.LinkName; // 7-Zip-JBinding
+          }
         
           item.SparseBlocks = existItem.SparseBlocks;
           item.Size = existItem.Size;
@@ -534,7 +554,8 @@ HRESULT UpdateArchive(IInStream *inStream, ISequentialOutStream *outStream,
         item.GID = existItem.GID;
         
         RINOK(outArchive.WriteHeader(item))
-        size = existItem.Get_PackSize_Aligned();
+        // 7-Zip-JBinding: no old data after the header of an item that became a link
+        size = (item.PackSize == 0) ? 0 : existItem.Get_PackSize_Aligned();
         pos = existItem.Get_DataPos();
       }
       else

@@ -22,6 +22,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
+import org.junit.BeforeClass;
 import org.junit.Test;
 
 import net.sf.sevenzipjbinding.ArchiveFormat;
@@ -43,6 +44,7 @@ import net.sf.sevenzipjbinding.SevenZipException;
 import net.sf.sevenzipjbinding.impl.OutItemFactory;
 import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream;
 import net.sf.sevenzipjbinding.util.ByteArrayStream;
+import net.sf.sevenzipjbinding.junit.tools.AndroidTools;
 
 /**
  * 7-Zip-JBinding must work when its classes are loaded by a class loader the system class loader can't see: a servlet
@@ -71,6 +73,11 @@ import net.sf.sevenzipjbinding.util.ByteArrayStream;
  * on 7-Zip threads fails if none did, so it can't pass by proving nothing.
  */
 public class ClassLoaderIsolationTest {
+    @BeforeClass
+    public static void notOnAndroid() {
+        AndroidTools.assumeNotAndroid("loads .class files with its own class loader");
+    }
+
     private static final long CHILD_TIMEOUT_SECONDS = 300;
     private static final int KB = 1024;
     private static final int MB = 1024 * KB;

@@ -19,6 +19,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
 
+import org.junit.BeforeClass;
 import org.junit.Assume;
 import org.junit.Test;
 
@@ -27,6 +28,7 @@ import net.sf.sevenzipjbinding.impl.InArchiveImpl;
 import net.sf.sevenzipjbinding.impl.OutArchiveImpl;
 import net.sf.sevenzipjbinding.junit.JUnitNativeTestBase;
 import net.sf.sevenzipjbinding.junit.VoidContext;
+import net.sf.sevenzipjbinding.junit.tools.AndroidTools;
 
 /**
  * The ELF native library must export its JNI entry points and nothing else (PR #95). With the C++ runtime linked in
@@ -38,6 +40,11 @@ import net.sf.sevenzipjbinding.junit.VoidContext;
  * platforms (Windows, macOS) are skipped.
  */
 public class NativeLibraryExportsTest extends JUnitNativeTestBase<VoidContext> {
+    @BeforeClass
+    public static void notOnAndroid() {
+        AndroidTools.assumeNotAndroid("reads the library of the platform jar (Android apps load it with System.loadLibrary())");
+    }
+
     private static final int SHT_DYNSYM = 11;
     private static final int SHN_UNDEF = 0;
     private static final int STB_LOCAL = 0;

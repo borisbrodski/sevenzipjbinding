@@ -50,6 +50,11 @@ JT_BEGIN_CLASS("net/sf/sevenzipjbinding/junit/jnitools", JTestFinalClass)
 	JT_FIELD_OBJECT(privateJTestAbstractClassField, "Lnet/sf/sevenzipjbinding/junit/jnitools/JTestAbstractClass;")
 JT_END_CLASS
 
+JT_BEGIN_CLASS("net/sf/sevenzipjbinding/junit/jnitools", JTestFailingInitClass)
+	JT_CLASS_STATIC_METHOD(String, staticMethod, JT_INT(i, _))
+	JT_CLASS_CONSTRUCTOR(JT_INT(i, _))
+JT_END_CLASS
+
 JT_BEGIN_INTERFACE("net/sf/sevenzipjbinding/junit/jnitools", Interface1)
 	JT_INTERFACE_METHOD(Long, longMethod, JT_INT(i, _))
 	JT_INTERFACE_METHOD(String, stringMethod, JT_INT(i, _))
@@ -781,6 +786,28 @@ Java_net_sf_sevenzipjbinding_junit_jnitools_ParamSpecTest_nativeConstructWith9Pa
             l8, b9);
     jni::prepareExceptionCheck(env);
     return object;
+}
+
+/*
+ * Calls a member of JTestFailingInitClass, whose static initializer fails: 0 - static method, 1 - constructor,
+ * 2 - default constructor. The exception of the failed lookup must stay pending (thrown in Java), not abort the JVM.
+ */
+JBINDING_JNIEXPORT jobject JNICALL
+Java_net_sf_sevenzipjbinding_junit_jnitools_JNIToolsTest_nativeCallFailingInitClass(JNIEnv * env, jobject thiz,
+                                                                                   jint member) {
+    jobject result;
+    switch (member) {
+    case 0:
+        result = JTestFailingInitClass::staticMethod(env, jint(1));
+        break;
+    case 1:
+        result = JTestFailingInitClass::newInstance(env, jint(1));
+        break;
+    default:
+        result = JTestFailingInitClass::_newInstance(env);
+    }
+    jni::prepareExceptionCheck(env); // The pending exception is thrown in Java
+    return result;
 }
 
 #endif
