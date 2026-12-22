@@ -91,6 +91,7 @@ import net.sf.sevenzipjbinding.junit.compression.UpdateSingleFileNonGenericZipTe
 import net.sf.sevenzipjbinding.junit.encoding.PathBytesTest;
 import net.sf.sevenzipjbinding.junit.encoding.UnicodeFilenamesInArchive;
 import net.sf.sevenzipjbinding.junit.initialization.InitializationRestoresBrokenArtifactsTest;
+import net.sf.sevenzipjbinding.junit.initialization.MultiJvmInitializationTest;
 import net.sf.sevenzipjbinding.junit.initialization.NativeLibraryTempDirectoryTest;
 import net.sf.sevenzipjbinding.junit.initialization.StandardInitializationTest;
 import net.sf.sevenzipjbinding.junit.initialization.VersionTest;
@@ -518,6 +519,7 @@ public class AllTestSuite extends TestSuite {
     static Class<?>[] miscTests = { //
             ArchiveWithTwoPasswordsTest.class, //
             net.sf.sevenzipjbinding.PlatformArchDetectorTest.class, //
+            net.sf.sevenzipjbinding.NativeLibraryExtractorTest.class, //
             PropertyIdsTest.class, //
             NativeLibraryTempDirectoryTest.class, //
             NativeLibraryExportsTest.class, //
@@ -541,12 +543,17 @@ public class AllTestSuite extends TestSuite {
     static Class<?>[] initVerifyTests = { //
     /*    */InitializationRestoresBrokenArtifactsTest.class, //
     };
+    /** Own bundle: ctest JUnit-init-multi-jvm starts hundreds of JVMs. */
+    static Class<?>[] initMultiJvmTests = { //
+    /*    */MultiJvmInitializationTest.class, //
+    };
     static SortedMap<String, Class<?>[]> tests = new TreeMap<String, Class<?>[]>();
 
     static {
         tests.put("Common tests", commonTests);
         tests.put("Init tests (Std)", initStdTests);
         tests.put("Init tests (Verify)", initVerifyTests);
+        tests.put("Init tests (Multi JVM)", initMultiJvmTests);
         tests.put("Tools tests", toolsTests);
         tests.put("Snippets tests", snippetsTests);
         tests.put("Encoding tests", encodingArchiveTests);

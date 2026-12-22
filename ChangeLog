@@ -23,9 +23,15 @@ Release - next (in development)
 	    are loaded from the unique directory and a warning is printed to
 	    System.err;
 	  - a library of the platform jar that doesn't match its listed hash is
-	    now reported instead of loaded.
-	  Regression test: NativeLibraryTempDirectoryTest (replaces
-	  InitializationCopyFailureTest).
+	    now reported instead of loaded;
+	  - random names (and the fallback build reference) are seeded with the
+	    process ID as well, so JVMs started at the same moment differ.
+	  New ctest JUnit-init-multi-jvm (MultiJvmInitializationTest): 20 rounds
+	  of 12 JVMs starting at the same moment with the default
+	  initialization, on a fresh and then on the existing directory, each
+	  compressing and extracting with two threads.
+	  Regression tests: NativeLibraryTempDirectoryTest (replaces
+	  InitializationCopyFailureTest), NativeLibraryExtractorTest.
 
 	* Fixed: JVM crash (SIGSEGV) or silently truncated output when
 	  ISequentialOutStream.write(data) returned more than data.length

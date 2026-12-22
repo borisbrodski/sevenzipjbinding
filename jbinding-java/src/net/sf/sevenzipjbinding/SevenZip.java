@@ -8,7 +8,6 @@ import java.security.PrivilegedAction;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
-import java.util.Random;
 
 import net.sf.sevenzipjbinding.impl.OutArchiveImpl;
 import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream;
@@ -536,7 +535,7 @@ public class SevenZip {
     private static String getOrGenerateBuildRef(Properties properties) {
         String buildRef = properties.getProperty(PROPERTY_BUILD_REF);
         if (buildRef == null) {
-            buildRef = Integer.toString(new Random().nextInt(10000000));
+            buildRef = Integer.toString(NativeLibraryExtractor.newRandom().nextInt(10000000));
         }
         return buildRef;
     }

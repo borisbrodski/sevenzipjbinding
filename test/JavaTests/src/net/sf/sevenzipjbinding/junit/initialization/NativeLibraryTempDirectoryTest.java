@@ -38,9 +38,8 @@ import net.sf.sevenzipjbinding.SevenZipNativeInitializationException;
  * at the same time, reuse, replacement of damaged or foreign directories, the fallback to a private directory and the
  * errors.
  * <p>
- * Initialization happens once per JVM, so every scenario runs in fresh child JVMs ({@link Child}). Several JVMs
- * extracting into the same empty directory at once crashed (SIGSEGV loading a library another JVM was rewriting) or
- * failed ("Directory ... couldn't be created") in about 2 % of the starts before.
+ * Initialization happens once per JVM, so every scenario runs in fresh child JVMs ({@link Child}). The race between
+ * JVMs starting at the same moment is simulated by {@link MultiJvmInitializationTest} (own ctest).
  *
  * @author Boris Brodski
  * @since 26.06-2.5
@@ -51,9 +50,6 @@ public class NativeLibraryTempDirectoryTest {
     private static final long CHILD_TIMEOUT_SECONDS = 300;
     private static final String TEST_PLATFORM = "TestPlatform7zjb";
     private static final String WARNING = "7-Zip-JBinding: WARNING: can't use '";
-
-    private static final int CONCURRENT_ROUNDS = 15;
-    private static final int CONCURRENT_JVMS = 12;
 
     private File tmpDir;
     private File finalDir;
@@ -302,35 +298,6 @@ public class NativeLibraryTempDirectoryTest {
         assertEquals("leftovers", 0, extractDir.listFiles().length);
     }
 
-    @Test
-    public void severalJvmsAtTheSameTime() throws Exception {
-        for (int round = 1; round <= CONCURRENT_ROUNDS; round++) {
-            File roundDir = new File(tmpDir, "round-" + round);
-            assertTrue(roundDir.mkdir());
-            long startAt = System.currentTimeMillis() + 1500;
-            List<Process> processes = new ArrayList<Process>();
-            List<File> outputs = new ArrayList<File>();
-            for (int i = 0; i < CONCURRENT_JVMS; i++) {
-                File output = new File(tmpDir, "round-" + round + "-jvm-" + i + ".log");
-                outputs.add(output);
-                processes.add(new ProcessBuilder(childCommand(roundDir, null, "initAt", Long.toString(startAt)))
-                        .redirectErrorStream(true).redirectOutput(output).start());
-            }
-            for (int i = 0; i < CONCURRENT_JVMS; i++) {
-                Process process = processes.get(i);
-                assertTrue("child JVM timed out", process.waitFor(CHILD_TIMEOUT_SECONDS, TimeUnit.SECONDS));
-                String output = new String(Files.readAllBytes(outputs.get(i).toPath()), Charset.defaultCharset());
-                assertEquals("round " + round + ", JVM " + i + ":\n" + output, 0, process.exitValue());
-                assertTrue("round " + round + ", JVM " + i + ":\n" + output, output.contains(CHILD_OK));
-                assertFalse("round " + round + ", JVM " + i + ":\n" + output, output.contains("WARNING"));
-            }
-            File roundFinalDir = new File(roundDir, finalDir.getName());
-            assertLibrariesValid(roundFinalDir);
-            File[] entries = roundDir.listFiles();
-            assertEquals("round " + round + ": " + Arrays.toString(entries), 1, entries.length);
-        }
-    }
-
     // ---- Helpers ----
 
     private void assertReplacedByNextChild() throws Exception {
@@ -462,7 +429,6 @@ public class NativeLibraryTempDirectoryTest {
      * {@value NativeLibraryTempDirectoryTest#CHILD_OK} and exits with 0 on success.
      * <ul>
      * <li><code>init [failRenames=N]</code>: initialize, print the directory of the libraries</li>
-     * <li><code>initAt &lt;time-millis&gt;</code>: wait until the time, then initialize</li>
      * <li><code>expectFailure &lt;platform&gt; &lt;message-part&gt;</code>: initialization must fail</li>
      * </ul>
      */
@@ -473,12 +439,7 @@ public class NativeLibraryTempDirectoryTest {
             if (command.equals("expectFailure")) {
                 expectFailure(tmpDir, args[2], args[3]);
             } else {
-                if (command.equals("initAt")) {
-                    long startAt = Long.parseLong(args[2]);
-                    while (System.currentTimeMillis() < startAt) {
-                        Thread.yield();
-                    }
-                } else if (args.length > 2 && args[2].startsWith("failRenames=")) {
+                if (args.length > 2 && args[2].startsWith("failRenames=")) {
                     Field field = Class.forName("net.sf.sevenzipjbinding.NativeLibraryExtractor")
                             .getDeclaredField("simulatedRenameFailures");
                     field.setAccessible(true);

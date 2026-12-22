@@ -57,7 +57,60 @@ final class NativeLibraryExtractor {
      */
     static int simulatedRenameFailures;
 
-    private static final Random RANDOM = new Random();
+    private static final Random RANDOM = newRandom();
+
+    /**
+     * A {@link Random} that differs between JVMs started at the same moment: {@link Random#Random()} seeds only with
+     * {@link System#nanoTime()} and a per-JVM counter, so the process ID is mixed in.
+     *
+     * @return a new random generator
+     */
+    static Random newRandom() {
+        return new Random(seed(new Random().nextLong(), processId()));
+    }
+
+    static long seed(long baseSeed, long processId) {
+        return baseSeed ^ (processId * 0x9E3779B97F4A7C15L);
+    }
+
+    /**
+     * The ID of this process, found through reflection so that every runtime can load this class:
+     * <code>ProcessHandle</code> (Java 9+), the runtime MXBean name <code>pid@host</code> (Java 8),
+     * <code>android.os.Process.myPid()</code>, <code>/proc/self</code>.
+     *
+     * @return the process ID, <code>-1</code> if unknown
+     */
+    static long processId() {
+        try {
+            Class<?> processHandle = Class.forName("java.lang.ProcessHandle");
+            Object current = processHandle.getMethod("current").invoke(null);
+            return ((Long) processHandle.getMethod("pid").invoke(current)).longValue();
+        } catch (Throwable e) {
+            // Java 8
+        }
+        try {
+            Object runtime = Class.forName("java.lang.management.ManagementFactory").getMethod("getRuntimeMXBean")
+                    .invoke(null);
+            String name = (String) Class.forName("java.lang.management.RuntimeMXBean").getMethod("getName")
+                    .invoke(runtime);
+            int at = name.indexOf('@');
+            if (at > 0) {
+                return Long.parseLong(name.substring(0, at));
+            }
+        } catch (Throwable e) {
+            // Android
+        }
+        try {
+            return ((Integer) Class.forName("android.os.Process").getMethod("myPid").invoke(null)).longValue();
+        } catch (Throwable e) {
+            // Not Android
+        }
+        try {
+            return Long.parseLong(new File("/proc/self").getCanonicalFile().getName());
+        } catch (Throwable e) {
+            return -1;
+        }
+    }
 
     private final String platform;
     private final List<String> libraryNames;
