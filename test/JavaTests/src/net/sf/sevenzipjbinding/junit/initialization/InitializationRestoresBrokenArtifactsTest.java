@@ -70,7 +70,8 @@ public class InitializationRestoresBrokenArtifactsTest {
         File[] directories = new File(TEMP_DIR).listFiles(new FileFilter() {
 
             public boolean accept(File file) {
-                return file.getName().toLowerCase().startsWith("sevenzipjbinding-");
+                // Only the directories of the current user: other users' ones in a shared /tmp can't be deleted
+                return file.getName().startsWith("SevenZipJBinding-" + System.getProperty("user.name") + "-");
             }
         });
         return directories;

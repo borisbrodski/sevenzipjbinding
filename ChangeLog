@@ -3,6 +3,30 @@
 
 Release - next (in development)
 
+	* Fixed: JVM crash (SIGSEGV in the dynamic loader) or "Directory ...
+	  couldn't be created" when several JVMs initialized 7-Zip-JBinding from
+	  the platform jar at the same time with a fresh temporary directory
+	  (remaining part of issues #45/#50; about 2 % of 240 simultaneous
+	  starts). The libraries were written in place, so one JVM could load a
+	  file another JVM was rewriting. Now (NativeLibraryExtractor):
+	  - the sub-directory is named SevenZipJBinding-<user>-<build-ref>;
+	  - the libraries are copied into a new unique directory (mode 0700 on
+	    POSIX), verified against their SHA-1 hashes and renamed into place
+	    in one atomic step. Once the sub-directory exists it is complete and
+	    is never changed;
+	  - an existing sub-directory is used only if it belongs to the current
+	    user, isn't writable by group or others and all hashes match.
+	    Otherwise, if it is the user's own (development build, temp cleaner),
+	    it is renamed away, deleted and created again;
+	  - if it belongs to another user or the rename keeps failing (3
+	    attempts; e.g. a virus scanner holding the new files), the libraries
+	    are loaded from the unique directory and a warning is printed to
+	    System.err;
+	  - a library of the platform jar that doesn't match its listed hash is
+	    now reported instead of loaded.
+	  Regression test: NativeLibraryTempDirectoryTest (replaces
+	  InitializationCopyFailureTest).
+
 	* Fixed: JVM crash (SIGSEGV) or silently truncated output when
 	  ISequentialOutStream.write(data) returned more than data.length
 	  (IReusableBufferOutStream.write(buffer, offset, length): more than

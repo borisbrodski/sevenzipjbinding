@@ -90,8 +90,8 @@ import net.sf.sevenzipjbinding.junit.compression.UpdateSingleFileNonGenericTarTe
 import net.sf.sevenzipjbinding.junit.compression.UpdateSingleFileNonGenericZipTest;
 import net.sf.sevenzipjbinding.junit.encoding.PathBytesTest;
 import net.sf.sevenzipjbinding.junit.encoding.UnicodeFilenamesInArchive;
-import net.sf.sevenzipjbinding.junit.initialization.InitializationCopyFailureTest;
 import net.sf.sevenzipjbinding.junit.initialization.InitializationRestoresBrokenArtifactsTest;
+import net.sf.sevenzipjbinding.junit.initialization.NativeLibraryTempDirectoryTest;
 import net.sf.sevenzipjbinding.junit.initialization.StandardInitializationTest;
 import net.sf.sevenzipjbinding.junit.initialization.VersionTest;
 import net.sf.sevenzipjbinding.junit.jbindingtools.CHeadCacheInStreamTest;
@@ -519,7 +519,7 @@ public class AllTestSuite extends TestSuite {
             ArchiveWithTwoPasswordsTest.class, //
             net.sf.sevenzipjbinding.PlatformArchDetectorTest.class, //
             PropertyIdsTest.class, //
-            InitializationCopyFailureTest.class, //
+            NativeLibraryTempDirectoryTest.class, //
             NativeLibraryExportsTest.class, //
             JniReferencesTest.class, //
             ClassLoaderIsolationTest.class, //

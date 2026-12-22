@@ -1,13 +1,9 @@
 package net.sf.sevenzipjbinding;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.AccessController;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.PrivilegedAction;
 import java.util.ArrayList;
 import java.util.List;
@@ -68,11 +64,13 @@ import net.sf.sevenzipjbinding.impl.VolumedArchiveInStream;
  * <li>The list of the native libraries is determined by reading
  * <code>/ChosenPlatform/sevenzipjbinding-lib.properties</code> on the class path. The list contains names and hashes of
  * the dynamic libraries located in the <code>/ChosenPlatform/</code> directory in the same jar.</li>
- * <li>The dynamic libraries for the chosen platform are copied to the unique temporary directory using "build-ref"
- * postfix. If not passed as a parameter for one of <code>initSevenZipFromPlatformJAR(...)</code> methods, the temporary
- * directory is determined using system property <code>java.io.tmpdir</code>.</li>
- * <li>Dynamic libraries already present in the temporary directory are reused only if their SHA-1 hash matches the hash
- * listed in <code>sevenzipjbinding-lib.properties</code>; otherwise they are overwritten.</li>
+ * <li>The dynamic libraries for the chosen platform are copied to the sub-directory
+ * <code>SevenZipJBinding-&lt;user&gt;-&lt;build-ref&gt;</code> of the temporary directory. If not passed as a parameter
+ * for one of <code>initSevenZipFromPlatformJAR(...)</code> methods, the temporary directory is determined using system
+ * property <code>java.io.tmpdir</code>.</li>
+ * <li>An existing sub-directory is reused only if it belongs to the current user, isn't writable by other users and
+ * the SHA-1 hashes of all libraries match the hashes listed in <code>sevenzipjbinding-lib.properties</code>; otherwise
+ * it is replaced (see "Temporary artifacts" below).</li>
  * <li>The dynamic libraries are loaded into JVM using {@link System#load(String)} method.</li>
  * <li>7-Zip-JBinding native initialization method called to complete initialization process.</li>
  * </ul>
@@ -108,9 +106,17 @@ import net.sf.sevenzipjbinding.impl.VolumedArchiveInStream;
  * The list of the temporary created artifact can be obtained with {@link #getTemporaryArtifacts()}. By default,
  * 7-Zip-JBinding doesn't delete those artifacts trying to reduce subsequent initialization overhead. If 7-Zip-JBinding
  * finds the native libraries within the temporary directory, it reuses them after verifying their SHA-1 hash. In order to
- * allow smooth updates, the temporary sub-directory with the native libraries is named with a unique build reference
- * number. If 7-Zip-JBinding gets updated, a new temporary sub-directory gets created and the new native libraries will be
- * copied and used.
+ * allow smooth updates, the temporary sub-directory with the native libraries is named with the user name and a unique
+ * build reference number. If 7-Zip-JBinding gets updated, a new temporary sub-directory gets created and the new native
+ * libraries will be copied and used.
+ * <p>
+ * Several JVMs may initialize 7-Zip-JBinding at the same time. The libraries are first copied into a new, uniquely named
+ * directory (mode 0700 on POSIX systems), verified, and then renamed to the final name in one atomic step. So the
+ * sub-directory, once it exists, is complete and never changes: a library is never rewritten while another JVM uses it.
+ * A sub-directory that doesn't match (missing or different library) is renamed away, deleted and created again. If the
+ * final sub-directory can't be used (it belongs to another user, or renaming keeps failing, for example while a virus
+ * scanner holds the new files), the libraries are loaded from the uniquely named directory and a warning is printed to
+ * <code>System.err</code>. That directory isn't reused and may be deleted once the JVM has ended.
  *
  * <h3>Opening existing archives</h3>
  *
@@ -454,8 +460,13 @@ public class SevenZip {
             determineAndSetUsedPlatform(platform);
             Properties properties = loadSevenZipJBindingLibProperties();
             File tmpDirFile = createOrVerifyTmpDir(tmpDirectory);
-            File sevenZipJBindingTmpDir = getOrCreateSevenZipJBindingTmpDir(tmpDirFile, properties);
-            List<File> nativeLibraries = copyOrSkipLibraries(properties, sevenZipJBindingTmpDir);
+            List<String> libraryNames = new ArrayList<String>(5);
+            List<String> libraryHashes = new ArrayList<String>(5);
+            readLibraryList(properties, libraryNames, libraryHashes);
+            File sevenZipJBindingTmpDir = new NativeLibraryExtractor(usedPlatform, libraryNames, libraryHashes,
+                    tmpDirFile, getOrGenerateBuildRef(properties)).extract();
+            List<File> nativeLibraries = NativeLibraryExtractor.libraryFiles(sevenZipJBindingTmpDir, libraryNames);
+            applyTemporaryArtifacts(sevenZipJBindingTmpDir, nativeLibraries);
             loadNativeLibraries(nativeLibraries);
             nativeInitialization();
         } catch (SevenZipNativeInitializationException sevenZipNativeInitializationException) {
@@ -522,18 +533,6 @@ public class SevenZip {
         return tmpDirFile;
     }
 
-    private static File getOrCreateSevenZipJBindingTmpDir(File tmpDirFile, Properties properties)
-            throws SevenZipNativeInitializationException {
-        String buildRef = getOrGenerateBuildRef(properties);
-        File tmpSubdirFile = new File(tmpDirFile.getAbsolutePath() + File.separator + "SevenZipJBinding-" + buildRef);
-        if (!tmpSubdirFile.exists()) {
-            if (!tmpSubdirFile.mkdir()) {
-                throwInitException("Directory '" + tmpDirFile.getAbsolutePath() + "' couldn't be created");
-            }
-        }
-        return tmpSubdirFile;
-    }
-
     private static String getOrGenerateBuildRef(Properties properties) {
         String buildRef = properties.getProperty(PROPERTY_BUILD_REF);
         if (buildRef == null) {
@@ -542,105 +541,28 @@ public class SevenZip {
         return buildRef;
     }
 
-    private static List<File> copyOrSkipLibraries(Properties properties, File sevenZipJBindingTmpDir)
-            throws SevenZipNativeInitializationException {
-        List<File> nativeLibraries = new ArrayList<File>(5);
+    private static void readLibraryList(Properties properties, List<String> libraryNames,
+            List<String> libraryHashes) throws SevenZipNativeInitializationException {
         for (int i = 1;; i++) {
             String propertyName = String.format(PROPERTY_SEVENZIPJBINDING_LIB_NAME, Integer.valueOf(i));
             String propertyHash = String.format(PROPERTY_SEVENZIPJBINDING_LIB_HASH, Integer.valueOf(i));
             String libName = properties.getProperty(propertyName);
             String libHash = properties.getProperty(propertyHash);
             if (libName == null) {
-                if (nativeLibraries.size() == 0) {
+                if (libraryNames.size() == 0) {
                     throwInitException("property file '" + SEVENZIPJBINDING_LIB_PROPERTIES_FILENAME
                             + "' from 'sevenzipjbinding-<Platform>.jar' missing property '" + propertyName + "'");
-                } else {
-                    break;
                 }
+                return;
             }
             if (libHash == null) {
                 throwInitException("property file '" + SEVENZIPJBINDING_LIB_PROPERTIES_FILENAME
                         + "' from 'sevenzipjbinding-<Platform>.jar' missing property " + propertyHash
                         + " containing the hash for the library '" + libName + "'");
             }
-            File libTmpFile = new File(sevenZipJBindingTmpDir.getAbsolutePath() + File.separatorChar + libName);
-
-            if (!libTmpFile.exists() || !hashMatched(libTmpFile, libHash)) {
-                InputStream libInputStream = SevenZip.class.getResourceAsStream("/" + usedPlatform + "/" + libName);
-                if (libInputStream == null) {
-                    throwInitException("error loading native library '" + libName
-                            + "' from a jar-file 'sevenzipjbinding-<Platform>.jar'.");
-                }
-
-                copyLibraryToFS(libTmpFile, libInputStream);
-            }
-            nativeLibraries.add(libTmpFile);
+            libraryNames.add(libName);
+            libraryHashes.add(libHash.trim().toLowerCase());
         }
-        applyTemporaryArtifacts(sevenZipJBindingTmpDir, nativeLibraries);
-        return nativeLibraries;
-    }
-
-    private static boolean hashMatched(File libTmpFile, String libHash) throws SevenZipNativeInitializationException {
-        MessageDigest digest;
-        try {
-            digest = MessageDigest.getInstance("SHA1");
-        } catch (NoSuchAlgorithmException e) {
-            throwInitException(e, "Error initializing SHA1 algorithm");
-            return false;
-        }
-
-        FileInputStream fileInputStream = null;
-        try {
-            fileInputStream = new FileInputStream(libTmpFile);
-        } catch (IOException e) {
-            throwInitException(e, "Error opening library file from the temp directory for reading: '"//
-                    + libTmpFile.getAbsolutePath() + "'");
-            return false;
-        }
-
-        boolean ok = false;
-        try {
-            byte[] buffer = new byte[128 * 1024];
-            while (true) {
-                int length;
-                try {
-                    length = fileInputStream.read(buffer);
-                } catch (IOException e) {
-                    throwInitException(e, "Error reading from library file opened from the temp directory: '"
-                            + libTmpFile.getAbsolutePath() + "'");
-                    return false;
-                }
-                if (length <= 0) {
-                    break;
-                }
-                digest.update(buffer, 0, length);
-            }
-
-            boolean result = byteArrayToHex(digest.digest()).equals(libHash.trim().toLowerCase());
-
-            ok = true;
-            return result;
-        } finally {
-            if (fileInputStream != null) {
-                try {
-                    fileInputStream.close();
-                } catch (IOException e) {
-                    if (ok) {
-                        throwInitException(e,
-                                "Error closing library file from the temp directory (opened for reading): '"
-                                        + libTmpFile.getAbsolutePath() + "'");
-                    }
-                }
-            }
-        }
-    }
-
-    private static String byteArrayToHex(byte[] byteArray) {
-        StringBuilder stringBuilder = new StringBuilder();
-        for (int i = 0; i < byteArray.length; i++) {
-            stringBuilder.append(String.format("%1$02x", 0xFF & byteArray[i]));
-        }
-        return stringBuilder.toString();
     }
 
     private static void applyTemporaryArtifacts(File sevenZipJBindingTmpDir, List<File> nativeLibraries) {
@@ -804,9 +726,8 @@ public class SevenZip {
     }
 
     // synchronized: serialize the auto-initialization check-then-act so concurrent first-time
-    // openInArchive() calls in the SAME JVM don't race (issue #24, in-process part). NOTE: this does
-    // NOT address the separate cross-JVM race, where multiple processes initialize/extract the native
-    // library into a shared temp dir at once -- that needs inter-process synchronization (future work).
+    // openInArchive() calls in the SAME JVM don't race (issue #24, in-process part). Several JVMs
+    // extracting the libraries at the same time are handled by NativeLibraryExtractor.
     private static synchronized void ensureLibraryIsInitialized() {
         if (autoInitializationWillOccur) {
             autoInitializationWillOccur = false;
@@ -835,28 +756,13 @@ public class SevenZip {
 
     private static void throwInitException(Exception exception, String message)
             throws SevenZipNativeInitializationException {
-        throw new SevenZipNativeInitializationException("Error loading SevenZipJBinding native library into JVM: "
-                + message + " [You may also try different SevenZipJBinding initialization methods "
-                + "'net.sf.sevenzipjbinding.SevenZip.init*()' in order to solve this problem] ", exception);
+        throw initException(exception, message);
     }
 
-    private static void copyLibraryToFS(File toLibTmpFile, InputStream fromLibInputStream)
-            throws SevenZipNativeInitializationException {
-        try {
-            try (InputStream in = fromLibInputStream;
-                    FileOutputStream out = new FileOutputStream(toLibTmpFile)) {
-                byte[] buffer = new byte[65536];
-                int read;
-                while ((read = in.read(buffer)) > 0) {
-                    out.write(buffer, 0, read);
-                }
-            }
-        } catch (IOException e) {
-            // Never leave a truncated library behind.
-            toLibTmpFile.delete();
-            throwInitException(e, "can't copy native library out of a resource file to the temporary location: '"
-                    + toLibTmpFile.getAbsolutePath() + "'");
-        }
+    static SevenZipNativeInitializationException initException(Exception exception, String message) {
+        return new SevenZipNativeInitializationException("Error loading SevenZipJBinding native library into JVM: "
+                + message + " [You may also try different SevenZipJBinding initialization methods "
+                + "'net.sf.sevenzipjbinding.SevenZip.init*()' in order to solve this problem] ", exception);
     }
 
     /**
