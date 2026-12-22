@@ -18,12 +18,15 @@ public interface ISequentialOutStream {
      * byte. This function is allowed to write fewer than <code>data.length</code> bytes. You must call the
      * <code>write()</code> function in a loop if you need to write an exact amount of data.<br>
      * <br>
+     * <i>Note:</i> the return value must be the number of bytes actually written: 1 to <code>data.length</code>. A
+     * value outside this range breaks the contract: the current operation fails with a {@link SevenZipException}.<br>
+     * <br>
      * <i>Note:</i> depending on the archive format and the data size this method may be called from different threads.
      * Synchronized implementation may be required.
      *
      * @param data
      *            data to write
-     * @return count of written bytes
+     * @return count of written bytes, 1 to <code>data.length</code>
      *
      * @throws SevenZipException
      *             in error case. If this method ends with an exception, the current operation will be reported to 7-Zip

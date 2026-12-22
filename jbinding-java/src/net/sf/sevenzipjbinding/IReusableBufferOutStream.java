@@ -20,7 +20,8 @@ public interface IReusableBufferOutStream extends ISequentialOutStream {
     /**
      * Write <code>length</code> bytes starting at <code>buffer[offset]</code>. If <code>length &gt; 0</code> this
      * method must write at least one byte and may write fewer than <code>length</code> bytes; 7-Zip calls it again
-     * for the rest. The buffer belongs to 7-Zip-JBinding and is overwritten by the next call.
+     * for the rest. The buffer belongs to 7-Zip-JBinding and is overwritten by the next call. A return value outside
+     * <code>1 .. length</code> breaks the contract: the current operation fails with a {@link SevenZipException}.
      *
      * @param buffer
      *            buffer with the data, reused for the next call
@@ -28,7 +29,7 @@ public interface IReusableBufferOutStream extends ISequentialOutStream {
      *            index of the first byte to write
      * @param length
      *            count of bytes to write
-     * @return count of written bytes
+     * @return count of written bytes, 1 to <code>length</code>
      * @throws SevenZipException
      *             in error case. If this method ends with an exception, the current operation will be reported to 7-Zip
      *             as failed. See {@link ISequentialOutStream#write(byte[])}.

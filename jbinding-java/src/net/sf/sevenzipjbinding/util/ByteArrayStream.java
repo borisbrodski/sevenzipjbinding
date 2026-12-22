@@ -371,7 +371,7 @@ public class ByteArrayStream implements IInStream, IOutStream {
             size = currentPosition;
         }
         endWriting();
-        return data.length;
+        return length;
     }
 
     /**

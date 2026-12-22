@@ -127,6 +127,21 @@ public abstract class ByteArrayStreamTest extends JUnitTestBase {
     }
 
     @Test
+    public void testWritePartOfArray() throws Exception {
+        byte[] data = new byte[testBuffer.length + 3];
+        data[0] = 'X';
+        data[1] = 'X';
+        System.arraycopy(testBuffer, 0, data, 2, testBuffer.length);
+        data[data.length - 1] = 'Y';
+        int currentPosition = byteArrayStream.getCurrentPosition();
+        int wrote = byteArrayStream.write(data, 2, testBuffer.length);
+        assertEquals("count of written bytes", testBuffer.length, wrote);
+        checkInvariant();
+        assertEquals(currentPosition + testBuffer.length, byteArrayStream.getCurrentPosition());
+        compareWithExpectedBuffer(testBuffer);
+    }
+
+    @Test
     public void testSimpleWriteAfterTruncateEmpty() throws Exception {
         truncate();
         write(testBuffer);

@@ -3,6 +3,23 @@
 
 Release - next (in development)
 
+	* Fixed: JVM crash (SIGSEGV) or silently truncated output when
+	  ISequentialOutStream.write(data) returned more than data.length
+	  (IReusableBufferOutStream.write(buffer, offset, length): more than
+	  length). 7-Zip subtracts the value from the size of its buffer, so the
+	  size wrapped around and 7-Zip read past the buffer. Seen: 7z extraction
+	  finished without an error but skipped data, or crashed for larger
+	  values; extraction into or creation of an archive into an
+	  IReusableBufferOutStream crashed or aborted the JVM; creating an
+	  archive into a plain stream failed with "HRESULT: 0x1 (FALSE)" only.
+	  Mirror of issue #103 for reading. A value outside 1 .. length now ends
+	  the operation with a SevenZipException that explains the contract.
+	  Regression test: OutStreamWriteContractTest.
+
+	* Fixed: ByteArrayStream.write(data, startPosition, length) returned
+	  data.length instead of length. An IReusableBufferOutStream delegating
+	  to it reported too many written bytes (see above).
+
 	* Fixed: JVM abort instead of an OutOfMemoryError when the Java heap ran
 	  out during an operation (a callback or stream allocating, or the binding
 	  allocating for a callback). Two places called FATAL:

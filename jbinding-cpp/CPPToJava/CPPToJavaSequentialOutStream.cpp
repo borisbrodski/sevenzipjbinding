@@ -65,12 +65,23 @@ STDMETHODIMP CPPToJavaSequentialOutStream::Write(const void *data, UInt32 size,
         }
     }
 
-    if (result <= 0) {
-        jniEnvInstance.reportError("Implementation of 'int ISequentialOutStream.write(byte[])' "
-            "should write at least one byte. Returned amount of written bytes: %i", result);
+    // Never trust the returned value: 7-Zip subtracts it from 'size' and advances 'data' by it. A value above 'size'
+    // made the size wrap around and 7-Zip read past its buffer (mirror of issue #103 for reading).
+    if (result <= 0 || (UInt32) result > size) {
+        if (_iReusableBufferOutStream) {
+            jniEnvInstance.reportError("Implementation of 'int IReusableBufferOutStream.write(byte[], int, int)' "
+                "should return the number of bytes written (1 to length=%u). Returned: %i",
+                (unsigned int) size, (int) result);
+        } else {
+            jniEnvInstance.reportError("Implementation of 'int ISequentialOutStream.write(byte[])' "
+                "should return the number of bytes written (1 to data.length=%u). Returned: %i",
+                (unsigned int) size, (int) result);
+        }
         return S_FALSE;
     }
-    *processedSize = (UInt32) result;
+    if (processedSize) {
+        *processedSize = (UInt32) result;
+    }
 
     return S_OK;
 }
