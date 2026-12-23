@@ -441,30 +441,6 @@ public:
     }
 };
 
-// TODO Remove this (used by a test only)
-template<class T>
-class AbstractJavaCallback : public Object {
-protected:
-    const jobject _implementation;
-    T * _javaClass;
-    JBindingSession & _jbindingSession;
-
-    AbstractJavaCallback(JBindingSession & jbindingSession, JNIEnv * initEnv,
-                         jobject implementation) :
-        _jbindingSession(jbindingSession), _implementation(initEnv->NewGlobalRef(implementation)), /**/
-        _javaClass(T::_getInstanceFromObject(initEnv, implementation)) {
-        TRACE_OBJECT_CREATION("CPPToJavaAbstract");
-    }
-
-    ~AbstractJavaCallback() {
-        JNIEnvInstance jniEnvInstance(_jbindingSession);
-        if (jniEnvInstance.isValid()) {
-            jniEnvInstance->DeleteGlobalRef(_implementation);
-        }
-    }
-
-};
-
 template<class T>
 class DeleteInErrorCase {
 private:

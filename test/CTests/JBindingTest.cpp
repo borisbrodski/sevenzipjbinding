@@ -310,12 +310,24 @@ Java_net_sf_sevenzipjbinding_junit_jbindingtools_ExceptionHandlingTest_callRecur
     return env->NewStringUTF(sstream.str().c_str());
 }
 
-class CPPToJavaSimpleClass : public AbstractJavaCallback<jni::Callback1> {
+class CPPToJavaSimpleClass : public Object {
+    JBindingSession & _jbindingSession;
+    const jobject _implementation;
+    jni::Callback1 * _javaClass;
 public:
     CPPToJavaSimpleClass(JBindingSession & jbindingSession, JNIEnv * env, jobject implementation) :
-        AbstractJavaCallback<jni::Callback1> (jbindingSession, env, implementation) {
+        _jbindingSession(jbindingSession), _implementation(env->NewGlobalRef(implementation)),
+        _javaClass(jni::Callback1::_getInstanceFromObject(env, implementation)) {
         TRACE_OBJECT_CREATION("CPPToJavaSimpleClass");
     }
+
+    ~CPPToJavaSimpleClass() {
+        JNIEnvInstance jniEnvInstance(_jbindingSession);
+        if (jniEnvInstance.isValid()) {
+            jniEnvInstance->DeleteGlobalRef(_implementation);
+        }
+    }
+
     char * callback1(long num) {
         JNIEnvInstance envInstance(_jbindingSession);
 
