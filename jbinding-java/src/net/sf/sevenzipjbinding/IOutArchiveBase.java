@@ -3,12 +3,13 @@ package net.sf.sevenzipjbinding;
 import java.io.PrintStream;
 
 /**
- * Base interface for compression/update archive main interfaces.
+ * Base interface for compression/update archive main interfaces. Every out-archive can set any 7-Zip compression
+ * property by name, see {@link IOutFeatureSetProperty}.
  * 
  * @author Boris Brodski
  * @since 9.20-2.00
  */
-public interface IOutArchiveBase {
+public interface IOutArchiveBase extends IOutFeatureSetProperty {
     /**
      * Set alternative {@link PrintStream} for trace output. Default: {@link System#out}.
      * 

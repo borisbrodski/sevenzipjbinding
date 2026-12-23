@@ -2,6 +2,9 @@ package net.sf.sevenzipjbinding.impl;
 
 import java.io.IOException;
 import java.io.PrintStream;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
@@ -72,6 +75,30 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
         operationLock = ((InArchiveImpl) inArchive).getOperationLock();
     }
 
+    /**
+     * Properties set by name ({@link #setProperty(String, String)}): upper case name -&gt; {name, value}, in the order
+     * they were first set.
+     */
+    private final Map<String, String[]> properties = new LinkedHashMap<String, String[]>();
+
+    /**
+     * {@inheritDoc}
+     */
+    public void setProperty(String name, String value) {
+        if (name == null || name.length() == 0 || name.indexOf('=') != -1) {
+            throw new IllegalArgumentException("Invalid property name: '" + name + "'");
+        }
+        String key = name.toUpperCase(Locale.ROOT);
+        if (value == null) {
+            properties.remove(key);
+        } else if (properties.containsKey(key)) {
+            properties.get(key)[1] = value; // Keeps its place
+            properties.get(key)[0] = name;
+        } else {
+            properties.put(key, new String[] { name, value });
+        }
+    }
+
     protected void featureSetHeaderEncryption(boolean enabled) {
         this.headerEncryption = Boolean.valueOf(enabled);
     }
@@ -122,8 +149,15 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
             if (effectiveThreadCount < 0 && inArchive != null) {
                 effectiveThreadCount = ((InArchiveImpl) inArchive).getThreadCount();
             }
+            String[] propertyNames = new String[properties.size()];
+            String[] propertyValues = new String[properties.size()];
+            int i = 0;
+            for (String[] property : properties.values()) {
+                propertyNames[i] = property[0];
+                propertyValues[i++] = property[1];
+            }
             boolean anyPropertySet = compressionLevel != -1 || headerEncryptionValue != -1 || effectiveThreadCount >= 0
-                    || solidBlockSpecDefined || dictionarySizeSpec != null;
+                    || solidBlockSpecDefined || dictionarySizeSpec != null || propertyNames.length > 0;
             // 7-Zip keeps the properties until the next call. If an earlier operation on this archive object sent some,
             // an empty property list is still needed to reset them to the defaults.
             if (anyPropertySet || propertiesApplied) {
@@ -134,7 +168,7 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
                     ((InArchiveImpl) inArchive).outArchivePropertiesApplied(effectiveThreadCount);
                 }
                 nativeSetProperties(compressionLevel, headerEncryptionValue, effectiveThreadCount, solidBlockSpec,
-                        solidBlockSpecDefined, dictionarySizeSpec);
+                        solidBlockSpecDefined, dictionarySizeSpec, propertyNames, propertyValues);
                 propertiesApplied = anyPropertySet;
             }
         } catch (Throwable t) {
@@ -157,7 +191,8 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
     }
 
     private native void nativeSetProperties(int compressionLevel, int headerEncryption, int threadCount,
-            String solidBlockSpec, boolean solidBlockSpecDefined, String dictionarySizeSpec) throws SevenZipException;
+            String solidBlockSpec, boolean solidBlockSpecDefined, String dictionarySizeSpec, String[] propertyNames,
+            String[] propertyValues) throws SevenZipException;
 
     private native void nativeUpdateItems(ISequentialOutStream outStream, int numberOfItems,
             Object archiveUpdateCallback) throws SevenZipException;

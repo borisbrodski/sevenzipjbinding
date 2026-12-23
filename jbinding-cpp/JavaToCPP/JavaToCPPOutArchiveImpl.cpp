@@ -12,6 +12,9 @@
 #include "UnicodeHelper.h"
 #include "UserTrace.h"
 
+#include "Common/StringToInt.h"
+#include "Common/UTFConvert.h"
+
 // void updateItemsNative(int archiveFormatIndex, IOutStream outStream, int numberOfItems,
 //                        IArchiveUpdateCallback archiveUpdateCallback)
 
@@ -99,14 +102,57 @@ JBINDING_JNIEXPORT void JNICALL Java_net_sf_sevenzipjbinding_impl_OutArchiveImpl
 	cppToJavaArchiveUpdateCallback->freeOutItem(jniEnvInstance);
 }
 
+/**
+ * Convert a property given as name and value strings into the name and value 7-Zip expects, the way the -m switch of
+ * the 7-Zip command line does (CPP/7zip/UI/Common/SetProperties.cpp): a number becomes VT_UI4 (VT_UI8 if larger),
+ * other text stays a string; an empty value means the switch without a value ('-mqs'): a name ending in '+' or '-'
+ * is cut and becomes true or false, otherwise the value is VT_EMPTY.
+ */
+static void convertProperty(const UString & valueString, UString & name, NWindows::NCOM::CPropVariant & value) {
+    value.Clear();
+    if (valueString.IsEmpty()) {
+        if (!name.IsEmpty()) {
+            const wchar_t c = name.Back();
+            if (c == L'-') {
+                value = false;
+            } else if (c == L'+') {
+                value = true;
+            }
+            if (value.vt != VT_EMPTY) {
+                name.DeleteBack();
+            }
+        }
+        return;
+    }
+    const wchar_t * end;
+    const UInt64 number = ConvertStringToUInt64(valueString, &end);
+    if (*end != 0) {
+        value = valueString;
+    } else if (number <= (UInt32) 0xFFFFFFFF) {
+        value = (UInt32) number;
+    } else {
+        value = number;
+    }
+}
+
+static void appendProperty(UString & description, const UString & name, const UString & value) {
+    description.Add_Space_if_NotEmpty();
+    description += name;
+    if (!value.IsEmpty()) {
+        description += L'=';
+        description += value;
+    }
+}
+
 /*
  * Class:     net_sf_sevenzipjbinding_impl_OutArchiveImpl
  * Method:    nativeSetProperties
- * Signature: (IIILjava/lang/String;ZLjava/lang/String;)V
+ * Signature: (IIILjava/lang/String;ZLjava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)V
  */
 JNIEXPORT void JNICALL Java_net_sf_sevenzipjbinding_impl_OutArchiveImpl_nativeSetProperties
   (JNIEnv * env, jobject thiz, jint compressionLevel, jint headerEncryption, jint threadCount,
-   jstring solidSpec, jboolean solidSpecDefined, jstring dictionarySizeSpec) {
+   jstring solidSpec, jboolean solidSpecDefined, jstring dictionarySizeSpec, jobjectArray propertyNames,
+   jobjectArray propertyValues) {
     TRACE("OutArchiveImpl::nativeSetProperties(). ThreadID=" << PlatformGetCurrentThreadId());
 
     JBindingSession & jbindingSession = GetJBindingSession(env, thiz);
@@ -129,67 +175,107 @@ JNIEXPORT void JNICALL Java_net_sf_sevenzipjbinding_impl_OutArchiveImpl_nativeSe
         return;
     }
 
-    const wchar_t *names[5];
-    NWindows::NCOM::CPropVariant propValues[5];
-    UInt32 size = 0;
-    AString description; // The properties as sent, to tell in the error message which one 7-Zip rejected
+    // The typed settings first, then the properties set by name (IOutFeatureSetProperty): 7-Zip applies them in
+    // this order, so a property set by name overrides a typed setting of the same property.
+    UStringVector names;
+    CObjectVector<NWindows::NCOM::CPropVariant> values;
+    UStringVector valueStrings; // As given, for the error message
+    unsigned typedCount;
 
     if (compressionLevel != -1) {
-        names[size] = L"X";
-        propValues[size++] = (UInt32)compressionLevel;
-        description += "X=";
-        description.Add_UInt32((UInt32)compressionLevel);
+        names.Add(UString(L"X"));
+        values.AddNew() = (UInt32) compressionLevel;
+        UString value;
+        value.Add_UInt32((UInt32) compressionLevel);
+        valueStrings.Add(value);
     }
     if (headerEncryption != -1) {
-        names[size] = L"HE";
-        propValues[size++] = (headerEncryption != 0);
-        description.Add_Space_if_NotEmpty();
-        description += headerEncryption ? "HE=on" : "HE=off";
+        names.Add(UString(L"HE"));
+        values.AddNew() = (headerEncryption != 0);
+        valueStrings.Add(UString(headerEncryption ? L"on" : L"off"));
     }
     if (threadCount >= 0) {
-        names[size] = L"MT";
-        description.Add_Space_if_NotEmpty();
+        names.Add(UString(L"MT"));
         // Zero means to use the count of available processors.
         if (threadCount == 0) {
-            propValues[size++] = true;
-            description += "MT=on";
+            values.AddNew() = true;
+            valueStrings.Add(UString(L"on"));
         } else {
-            propValues[size++] = (UInt32)threadCount;
-            description += "MT=";
-            description.Add_UInt32((UInt32)threadCount);
+            values.AddNew() = (UInt32) threadCount;
+            UString value;
+            value.Add_UInt32((UInt32) threadCount);
+            valueStrings.Add(value);
         }
     }
     if (solidSpecDefined) {
-        names[size] = L"S";
-        description.Add_Space_if_NotEmpty();
+        names.Add(UString(L"S"));
         if (solidSpec == NULL) {
-            propValues[size++] = false;
-            description += "S=off";
+            values.AddNew() = false;
+            valueStrings.Add(UString(L"off"));
         } else {
             UString solidSpecString(FromJChar(env, solidSpec));
-            propValues[size++] = solidSpecString;
-            description += "S=";
-            for (unsigned i = 0; i < solidSpecString.Len(); i++) {
-                description.Add_Char((char)solidSpecString[i]); // Built by OutArchive7zImpl: ASCII only
-            }
+            values.AddNew() = solidSpecString;
+            valueStrings.Add(solidSpecString);
         }
     }
     if (dictionarySizeSpec != NULL) {
         // "0d": dictionary size of the first (main) compression method.
-        names[size] = L"0d";
+        names.Add(UString(L"0d"));
         UString dictionarySizeString(FromJChar(env, dictionarySizeSpec));
-        propValues[size++] = dictionarySizeString;
-        description.Add_Space_if_NotEmpty();
-        description += "0d=";
-        for (unsigned i = 0; i < dictionarySizeString.Len(); i++) {
-            description.Add_Char((char)dictionarySizeString[i]); // Built by OutArchiveImpl: ASCII only
+        values.AddNew() = dictionarySizeString;
+        valueStrings.Add(dictionarySizeString);
+    }
+    typedCount = names.Size();
+
+    jsize propertyCount = propertyNames == NULL ? 0 : env->GetArrayLength(propertyNames);
+    for (jsize i = 0; i < propertyCount; i++) {
+        jstring nameString = (jstring) env->GetObjectArrayElement(propertyNames, i);
+        jstring valueString = (jstring) env->GetObjectArrayElement(propertyValues, i);
+        if (jniEnvInstance.exceptionCheck()) {
+            return;
         }
+        UString name(FromJChar(env, nameString));
+        UString value(FromJChar(env, valueString));
+        env->DeleteLocalRef(nameString);
+        env->DeleteLocalRef(valueString);
+        valueStrings.Add(value);
+        convertProperty(value, name, values.AddNew());
+        names.Add(name);
     }
 
-    result = setProperties->SetProperties(names, propValues, size);
+    CRecordVector<const wchar_t *> namePointers;
+    UString description; // The properties as sent, to tell in the error message which one 7-Zip rejected
+    for (unsigned i = 0; i < names.Size(); i++) {
+        namePointers.Add((const wchar_t *) names[i]);
+        appendProperty(description, names[i], valueStrings[i]);
+    }
+    CRecordVector<PROPVARIANT> propValues;
+    for (unsigned i = 0; i < values.Size(); i++) {
+        propValues.Add(values[i]);
+    }
+
+    result = setProperties->SetProperties(namePointers.ConstData(), propValues.ConstData(), names.Size());
     if (result) {
-        TRACE("Error setting archive properties (" << description.Ptr() << "). Result: 0x" << std::hex << result)
-        jniNativeCallContext.reportError(result, "Error setting archive properties: %s", description.Ptr());
+        // 7-Zip doesn't tell which property it rejected. Find the first property set by name that 7-Zip rejects on
+        // its own. The archive object keeps the properties of the last call, but this operation fails anyway, and
+        // the next one sends its complete set again.
+        UString rejected;
+        for (unsigned i = typedCount; i < names.Size() && rejected.IsEmpty(); i++) {
+            if (setProperties->SetProperties(&namePointers[i], &propValues[i], 1) != S_OK) {
+                appendProperty(rejected, names[i], valueStrings[i]);
+            }
+        }
+        AString descriptionUtf8;
+        ConvertUnicodeToUTF8(description, descriptionUtf8);
+        TRACE("Error setting archive properties (" << descriptionUtf8.Ptr() << "). Result: 0x" << std::hex << result)
+        if (rejected.IsEmpty()) {
+            jniNativeCallContext.reportError(result, "Error setting archive properties: %s", descriptionUtf8.Ptr());
+        } else {
+            AString rejectedUtf8;
+            ConvertUnicodeToUTF8(rejected, rejectedUtf8);
+            jniNativeCallContext.reportError(result, "Error setting archive properties: %s. Rejected: %s",
+                    descriptionUtf8.Ptr(), rejectedUtf8.Ptr());
+        }
         return;
     }
 }

@@ -3,6 +3,19 @@
 
 Release - next (in development)
 
+	* New: any 7-Zip compression property can be set by name, like the -m
+	  switch of the 7-Zip command line (issue #107): every out-archive has
+	  setProperty(name, value) (IOutFeatureSetProperty, inherited through
+	  IOutArchiveBase), e.g. setProperty("0", "PPMd") = -m0=PPMd,
+	  setProperty("fb", "273") = -mfb=273, setProperty("m", "Deflate64") and
+	  setProperty("em", "AES256") for Zip. Values are converted as on the
+	  command line (numbers as numbers, "" = switch without value, a name
+	  ending in +/- switches on/off); null removes a property; names ignore
+	  the case. The properties are sent with the typed settings in one call,
+	  after them, so they override them. A property 7-Zip rejects is named in
+	  the SevenZipException ("Rejected: name=value").
+	  Tests: CompressSetPropertyTest (7z, Zip, Tar, GZip, BZip2, XZ; update).
+
 	* Performance: reading no longer allocates a new byte[] per chunk (issue
 	  #104, input side of #69). ISequentialInStream.read() and
 	  IInStream.read() get the same array for every chunk of the same size,

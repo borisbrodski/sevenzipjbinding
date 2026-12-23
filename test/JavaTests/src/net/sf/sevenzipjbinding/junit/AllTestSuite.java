@@ -23,6 +23,7 @@ import net.sf.sevenzipjbinding.junit.common.TestBaseTest;
 import net.sf.sevenzipjbinding.junit.compression.CompressExceptionGetConnectedArchiveTest;
 import net.sf.sevenzipjbinding.junit.compression.CompressExceptionGetItemInformationTest;
 import net.sf.sevenzipjbinding.junit.compression.CompressSequentialOutStreamTest;
+import net.sf.sevenzipjbinding.junit.compression.CompressSetPropertyTest;
 import net.sf.sevenzipjbinding.junit.compression.CompressFeatureSetLevel;
 import net.sf.sevenzipjbinding.junit.compression.CompressFeatureSetLevelRatioImpact;
 import net.sf.sevenzipjbinding.junit.compression.CompressFeatureCombinations7zTest;
@@ -455,6 +456,7 @@ public class AllTestSuite extends TestSuite {
             StandaloneCompressXzTest.class, //
             StandaloneCompressGZipTest.class, //
             StandaloneCompressSevenZipTest.class, //
+            CompressSetPropertyTest.class, //
             StandaloneCompressTarTest.class, //
             StandaloneUpdateArchiveAddTest.class, //
             StandaloneUpdateArchiveRemoveTest.class, //
