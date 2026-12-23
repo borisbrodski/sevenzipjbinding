@@ -68,6 +68,11 @@ Release - next (in development)
 	  New test bundle JUnit-low-memory (-Xmx100M) fills the heap at every
 	  callback of open, extract and create.
 
+	* Tests: CallbacksReleasedTest - the callbacks and the streams they
+	  return are no longer reachable once the operation has ended (no JNI
+	  global reference left; reported on the SourceForge forum in 2020 for
+	  16.02-2.01, not reproducible any more).
+
 	* Fixed: JVM abort ("Out of memory during method lookup", "Unknown
 	  exception") when the native code looked up a Java method while the
 	  heap was full. On Android, GetStaticMethodID() allocates: after an

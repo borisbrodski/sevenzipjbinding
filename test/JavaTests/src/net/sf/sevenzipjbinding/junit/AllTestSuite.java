@@ -105,6 +105,7 @@ import net.sf.sevenzipjbinding.junit.jnitools.ParamSpecTest;
 import net.sf.sevenzipjbinding.junit.misc.ArchiveWithTwoPasswordsTest;
 import net.sf.sevenzipjbinding.junit.misc.AutodetectFormatOrderTest;
 import net.sf.sevenzipjbinding.junit.misc.ClassLoaderIsolationTest;
+import net.sf.sevenzipjbinding.junit.misc.CallbacksReleasedTest;
 import net.sf.sevenzipjbinding.junit.misc.ConcurrentCloseTest;
 import net.sf.sevenzipjbinding.junit.misc.ExtractThreadCountTest;
 import net.sf.sevenzipjbinding.junit.misc.InStreamReadContractTest;
@@ -528,6 +529,7 @@ public class AllTestSuite extends TestSuite {
             JniReferencesTest.class, //
             ClassLoaderIsolationTest.class, //
             ConcurrentCloseTest.class, //
+            CallbacksReleasedTest.class, //
             ExtractThreadCountTest.class, //
             InStreamReadContractTest.class, //
             OutStreamWriteContractTest.class, //
