@@ -3,6 +3,21 @@
 
 Release - next (in development)
 
+	* New: util.ArchiveItemInputStream, a java.io.InputStream over the
+	  content of one archive item (issue #108), for code that pulls data
+	  (parsers, uploads, Files.copy()):
+	    try (InputStream in = ArchiveItemInputStream.open(inArchive, i)) {...}
+	  The item is extracted on a background thread through a 256 KiB
+	  buffer (the extraction waits while it is full). Extraction errors
+	  (wrong password, CRC/data error) are thrown as IOException by read()
+	  after the data extracted before them; close() stops an unfinished
+	  extraction and waits for the thread. One extracting item stream per
+	  archive at a time (extractions of one archive run one after another);
+	  a second one throws IllegalStateException.
+	  Tests: ArchiveItemInputStreamTest (7z, Zip, encrypted, wrong password,
+	  CRC error, early close, back-pressure, one stream per archive,
+	  read after close, index range).
+
 	* New: any 7-Zip compression property can be set by name, like the -m
 	  switch of the 7-Zip command line (issue #107): every out-archive has
 	  setProperty(name, value) (IOutFeatureSetProperty, inherited through
