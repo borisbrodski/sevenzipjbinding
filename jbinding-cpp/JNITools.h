@@ -33,6 +33,12 @@ char * GetJavaClassName(JNIEnv * env, jclass clazz, char * buffer, size_t size);
 /**
  * Set long attribute "attribute" of object "object" with value "value"
  */
+/**
+ * Resolve the classes and methods used by the conversion functions below. Called once during the initialization of
+ * 7-Zip-JBinding, before any archive exists (the conversion functions run concurrently on several threads).
+ */
+void initializeJNITools(JNIEnv * env);
+
 void SetLongAttribute(JNIEnv * env, jobject object, const char * attribute, jlong value);
 
 /**

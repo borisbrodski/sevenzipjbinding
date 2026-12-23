@@ -107,6 +107,7 @@ import net.sf.sevenzipjbinding.junit.misc.AutodetectFormatOrderTest;
 import net.sf.sevenzipjbinding.junit.misc.ClassLoaderIsolationTest;
 import net.sf.sevenzipjbinding.junit.misc.CallbacksReleasedTest;
 import net.sf.sevenzipjbinding.junit.misc.ConcurrentCloseTest;
+import net.sf.sevenzipjbinding.junit.misc.ConcurrentFirstPropertyReadTest;
 import net.sf.sevenzipjbinding.junit.misc.ExtractThreadCountTest;
 import net.sf.sevenzipjbinding.junit.misc.InStreamReadContractTest;
 import net.sf.sevenzipjbinding.junit.misc.OutStreamWriteContractTest;
@@ -530,6 +531,7 @@ public class AllTestSuite extends TestSuite {
             ClassLoaderIsolationTest.class, //
             ConcurrentCloseTest.class, //
             CallbacksReleasedTest.class, //
+            ConcurrentFirstPropertyReadTest.class, //
             ExtractThreadCountTest.class, //
             InStreamReadContractTest.class, //
             OutStreamWriteContractTest.class, //

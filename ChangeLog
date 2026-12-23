@@ -68,6 +68,21 @@ Release - next (in development)
 	  New test bundle JUnit-low-memory (-Xmx100M) fills the heap at every
 	  callback of open, extract and create.
 
+	* Fixed: JVM crash, or "Bad global or local ref passed to JNI" with
+	  -Xcheck:jni, when several threads read the first item properties after
+	  the initialization at the same moment (getProperty() of a size, time,
+	  path, ...; also on different archives). The classes for the property
+	  values were resolved lazily by the first conversion without
+	  synchronization: the threads passed each other's local references to
+	  NewGlobalRef(). They are resolved during the initialization now.
+	  Reported with 6 threads reading properties while the archive was
+	  closed (the close doesn't matter); 2.3 crashed, 2.4 aborted in about
+	  half of the runs with -Xcheck:jni. Also: the method for Long values
+	  given to 7-Zip was looked up on Integer, and a list of the per-thread
+	  call contexts was changed outside its lock.
+	  Regression test: ConcurrentFirstPropertyReadTest (fresh JVMs with
+	  -Xcheck:jni, 16 threads released at once).
+
 	* Tests: CallbacksReleasedTest - the callbacks and the streams they
 	  return are no longer reachable once the operation has ended (no JNI
 	  global reference left; reported on the SourceForge forum in 2020 for

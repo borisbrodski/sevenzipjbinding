@@ -59,6 +59,7 @@ Java_net_sf_sevenzipjbinding_SevenZip_nativeInitSevenZipLibrary(JNIEnv * env, jc
     // Resolve every Java class now, on the Java thread: 7-Zip's own threads can't (see jni::findClass())
     jni::initializeClassLoader(env, thiz);
     initializeJavaClasses(env);
+    initializeJNITools(env);
 
     //if (msg) {
     //	TRACE1("Error initializing 7-zip library: %s", msg)

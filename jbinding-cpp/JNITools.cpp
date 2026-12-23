@@ -4,9 +4,10 @@
 
 #include <cstring>
 
-// TODO Refactor to use java static info
-
-// TODO Synchronize access to this variable or call the init method from the global initialization routing (better)
+// Set once by initializeJNITools() during the initialization of 7-Zip-JBinding (single-threaded, before any archive
+// exists). Lazily initializing on first use raced: threads converting their first property at the same moment stored
+// their local class references in the shared globals and passed each other's local references to NewGlobalRef()
+// ("Bad global or local ref passed to JNI" with -Xcheck:jni, a crash without).
 static bool initialized = 0;
 
 //static jclass g_NumberClass;
@@ -31,66 +32,52 @@ static jclass g_StringClass;
 static jclass g_DateClass;
 static jmethodID g_DateConstructor;
 
-static void localinit(JNIEnv * env) {
+static jclass globalClass(JNIEnv * env, const char * name) {
+    jclass localClass = env->FindClass(name);
+    FATALIF1(localClass == NULL, "Can't find class %s", name);
+    jclass globalClassRef = (jclass) env->NewGlobalRef(localClass);
+    FATALIF1(globalClassRef == NULL, "Can't create a global reference to class %s", name);
+    env->DeleteLocalRef(localClass);
+    return globalClassRef;
+}
+
+static jmethodID methodID(JNIEnv * env, jclass clazz, bool isStatic, const char * name, const char * signature) {
+    jmethodID result = isStatic ? env->GetStaticMethodID(clazz, name, signature)
+            : env->GetMethodID(clazz, name, signature);
+    FATALIF2(result == NULL, "Can't find method %s%s", name, signature);
+    return result;
+}
+
+void initializeJNITools(JNIEnv * env) {
     if (initialized) {
         return;
     }
+    g_IntegerClass = globalClass(env, JAVA_INTEGER);
+    g_IntegerValueOf = methodID(env, g_IntegerClass, true, "valueOf", "(I)Ljava/lang/Integer;");
+    g_IntegerIntValue = methodID(env, g_IntegerClass, false, "intValue", "()I");
 
-    //	g_NumberClass = env->FindClass(JAVA_NUMBER);
-    //	FATALIF(g_NumberClass == NULL, "Can't find Number class");
-    //	g_NumberClass = (jclass) env->NewGlobalRef(g_NumberClass);
+    g_LongClass = globalClass(env, JAVA_LONG);
+    g_LongValueOf = methodID(env, g_LongClass, true, "valueOf", "(J)L" JAVA_LONG ";");
+    g_LongLongValue = methodID(env, g_LongClass, false, "longValue", "()J"); // was looked up on Integer
 
-    // class: Integer
-    g_IntegerClass = env->FindClass(JAVA_INTEGER);
-    FATALIF(g_IntegerClass == NULL, "Can't find Integer class");
-    g_IntegerClass = (jclass) env->NewGlobalRef(g_IntegerClass);
+    g_DoubleClass = globalClass(env, JAVA_DOUBLE);
+    g_DoubleValueOf = methodID(env, g_DoubleClass, true, "valueOf", "(D)Ljava/lang/Double;");
 
-    g_IntegerValueOf = env->GetStaticMethodID(g_IntegerClass, "valueOf", "(I)Ljava/lang/Integer;");
-    FATALIF(g_IntegerValueOf == NULL, "Can't find Integer.valueOf() method");
+    g_BooleanClass = globalClass(env, JAVA_BOOLEAN);
+    g_BooleanValueOf = methodID(env, g_BooleanClass, true, "valueOf", "(Z)Ljava/lang/Boolean;");
+    g_BooleanBooleanValue = methodID(env, g_BooleanClass, false, "booleanValue", "()Z");
 
-    g_IntegerIntValue = env->GetMethodID(g_IntegerClass, "intValue", "()I");
-    FATALIF(g_IntegerIntValue == NULL, "Can't find Integer.intValue() method");
+    g_StringClass = globalClass(env, JAVA_STRING);
 
-    // class: Long
-    g_LongClass = env->FindClass(JAVA_LONG);
-    FATALIF(g_LongClass == NULL, "Can't find Long class");
-    g_LongClass = (jclass) env->NewGlobalRef(g_LongClass);
-    g_LongValueOf = env->GetStaticMethodID(g_LongClass, "valueOf", "(J)L" JAVA_LONG ";");
-    FATALIF(g_LongValueOf == NULL, "Can't find Long.valueOf() method");
-
-    g_LongLongValue = env->GetMethodID(g_IntegerClass, "longValue", "()J");
-    FATALIF(g_LongLongValue == NULL, "Can't find Long.longValue() method");
-
-    // class: Double
-    g_DoubleClass = env->FindClass(JAVA_DOUBLE);
-    FATALIF(g_DoubleClass == NULL, "Can't find Double class");
-    g_DoubleClass = (jclass) env->NewGlobalRef(g_DoubleClass);
-    g_DoubleValueOf = env->GetStaticMethodID(g_DoubleClass, "valueOf", "(D)Ljava/lang/Double;");
-    FATALIF(g_DoubleValueOf == NULL, "Can't find Double.valueOf() method");
-
-    g_BooleanClass = env->FindClass(JAVA_BOOLEAN);
-    FATALIF(g_BooleanClass == NULL, "Can't find Boolean class");
-
-    g_BooleanClass = (jclass) env->NewGlobalRef(g_BooleanClass);
-    g_BooleanValueOf = env->GetStaticMethodID(g_BooleanClass, "valueOf", "(Z)Ljava/lang/Boolean;");
-    FATALIF(g_BooleanValueOf == NULL, "Can't find Boolean.valueOf() method");
-
-    g_BooleanBooleanValue = env->GetMethodID(g_BooleanClass, "booleanValue", "()Z");
-    FATALIF(g_BooleanBooleanValue == NULL, "Can't find Boolean.booleanValue() method");
-
-    // class: String
-    g_StringClass = env->FindClass(JAVA_STRING);
-    FATALIF(g_StringClass == NULL, "Can't find String class");
-    g_StringClass = (jclass) env->NewGlobalRef(g_StringClass);
-
-    g_DateClass = env->FindClass("java/util/Date");
-    FATALIF(g_DateClass == NULL, "Can't find java.util.Date class");
-    g_DateClass = (jclass) env->NewGlobalRef(g_DateClass);
-
-    g_DateConstructor = env->GetMethodID(g_DateClass, "<init>", "(J)V");
-    FATALIF(g_DateConstructor == NULL, "Can't find constructor java.util.Date(long)");
+    g_DateClass = globalClass(env, "java/util/Date");
+    g_DateConstructor = methodID(env, g_DateClass, false, "<init>", "(J)V");
 
     initialized = 1;
+}
+
+/** Every user runs after initializeJNITools() (the native methods require an initialized 7-Zip-JBinding) */
+static void localinit(JNIEnv * env) {
+    MY_ASSERT(initialized);
 }
 
 /**

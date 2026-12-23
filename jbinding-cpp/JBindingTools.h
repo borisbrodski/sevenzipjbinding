@@ -83,9 +83,10 @@ private:
         ThreadId threadId = PlatformGetCurrentThreadId();
         _threadContextMapCriticalSection.Enter();
         ThreadContext & threadContext = _threadContextMap[threadId];
+        // Under the lock: findContextClassLoader() walks the contexts of all threads (from 7-Zip's threads)
+        threadContext._javaNativeContext.push_front(jniNativeCallContext);
         _threadContextMapCriticalSection.Leave();
         TRACE("JNINativeCallContext=" << jniNativeCallContext)
-        threadContext._javaNativeContext.push_front(jniNativeCallContext);
     }
 
     void unregisterNativeContext(JNINativeCallContext & javaNativeContext) {
