@@ -51,6 +51,7 @@ public class MultiJvmInitializationTest {
     private static final long CHILD_TIMEOUT_SECONDS = 300;
 
     private File tmpDir;
+    private int starts;
 
     @Before
     public void createTempDirectory() throws Exception {
@@ -85,11 +86,14 @@ public class MultiJvmInitializationTest {
     }
 
     private void startAtOnce(File javaTmpDir, String what) throws Exception {
+        int start = ++starts;
         long startAt = System.currentTimeMillis() + 1500;
         List<Process> processes = new ArrayList<Process>();
         List<File> outputs = new ArrayList<File>();
         for (int i = 0; i < JVMS; i++) {
-            File output = new File(tmpDir, "jvm-" + i + ".log");
+            // Own names per start: on Windows a child can inherit the handles of the logs of the other children
+            // started at the same moment, so a log can't be deleted before all of them have ended (@After does it)
+            File output = new File(tmpDir, "start-" + start + "-jvm-" + i + ".log");
             outputs.add(output);
             String java = System.getProperty("java.home") + File.separator + "bin" + File.separator + "java";
             List<String> command = Arrays.asList(java, "-Xmx64m", "-Djava.io.tmpdir=" + javaTmpDir.getAbsolutePath(),
@@ -104,7 +108,6 @@ public class MultiJvmInitializationTest {
             assertEquals(message, 0, process.exitValue());
             assertTrue(message, output.contains(CHILD_OK));
             assertFalse(message, output.contains("WARNING"));
-            assertTrue(outputs.get(i).delete());
         }
     }
 

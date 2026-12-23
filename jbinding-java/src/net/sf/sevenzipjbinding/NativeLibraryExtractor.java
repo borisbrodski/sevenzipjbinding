@@ -15,6 +15,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.UserPrincipal;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -117,6 +118,7 @@ final class NativeLibraryExtractor {
     private final List<String> libraryHashes;
     private final File tmpDirectory;
     private final String directoryName;
+    private UserPrincipal currentUser;
 
     NativeLibraryExtractor(String platform, List<String> libraryNames, List<String> libraryHashes,
             File tmpDirectory, String buildRef) {
@@ -211,9 +213,9 @@ final class NativeLibraryExtractor {
         }
         PosixFileAttributes posixAttributes = posixAttributes(directory);
         if (posixAttributes != null) {
-            String owner = posixAttributes.owner().getName();
-            if (!owner.equals(System.getProperty("user.name"))) {
-                return "owned by '" + owner + "'";
+            UserPrincipal owner = posixAttributes.owner();
+            if (!isCurrentUser(owner)) {
+                return "owned by '" + owner.getName() + "'";
             }
             Set<PosixFilePermission> permissions = posixAttributes.permissions();
             if (permissions.contains(PosixFilePermission.GROUP_WRITE)
@@ -247,16 +249,47 @@ final class NativeLibraryExtractor {
         }
     }
 
-    private static boolean isOwnedByCurrentUser(Path path) {
+    private boolean isOwnedByCurrentUser(Path path) {
         PosixFileAttributeView view = Files.getFileAttributeView(path, PosixFileAttributeView.class,
                 LinkOption.NOFOLLOW_LINKS);
         if (view == null) {
             return true;
         }
         try {
-            return view.readAttributes().owner().getName().equals(System.getProperty("user.name"));
+            return isCurrentUser(view.readAttributes().owner());
         } catch (IOException e) {
             return false;
+        }
+    }
+
+    /**
+     * Compares with the owner of a file this JVM creates, not with <code>user.name</code>: a user without a name (a
+     * container started with <code>-u &lt;uid&gt;</code> and no passwd entry) has <code>user.name</code>
+     * <code>?</code>, while the owner of its files is reported as the uid.
+     */
+    private boolean isCurrentUser(UserPrincipal owner) {
+        if (currentUser == null) {
+            currentUser = findCurrentUser();
+        }
+        if (currentUser != null) {
+            return owner.equals(currentUser);
+        }
+        return owner.getName().equals(System.getProperty("user.name"));
+    }
+
+    private UserPrincipal findCurrentUser() {
+        Path probe = null;
+        try {
+            probe = Files.createTempFile(tmpDirectory.toPath(), DIRECTORY_PREFIX + "owner-", ".tmp");
+            return Files.getOwner(probe, LinkOption.NOFOLLOW_LINKS);
+        } catch (IOException e) {
+            return null;
+        } catch (UnsupportedOperationException e) {
+            return null;
+        } finally {
+            if (probe != null) {
+                probe.toFile().delete();
+            }
         }
     }
 

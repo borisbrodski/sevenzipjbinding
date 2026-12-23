@@ -60,6 +60,8 @@ public class NativeLibraryTempDirectoryTest {
 
     private File tmpDir;
     private File finalDir;
+    private String buildRef;
+    private final List<String> childJvmOptions = new ArrayList<String>();
     private List<String> libraryNames;
     private List<String> libraryHashes;
 
@@ -106,9 +108,11 @@ public class NativeLibraryTempDirectoryTest {
             libraryHashes.add(properties.getProperty("lib." + i + ".hash").trim().toLowerCase());
         }
         assertTrue(libraryNames.size() > 0);
-        // Spelled out on purpose (not computed by the code under test)
-        finalDir = new File(tmpDir,
-                "SevenZipJBinding-" + System.getProperty("user.name") + "-" + properties.getProperty("build.ref"));
+        // Spelled out on purpose (not computed by the code under test). A user without a passwd entry (container
+        // started with -u <uid>) has the user.name '?', written as '_'.
+        String user = System.getProperty("user.name").replaceAll("[^A-Za-z0-9._-]", "_");
+        buildRef = properties.getProperty("build.ref");
+        finalDir = new File(tmpDir, "SevenZipJBinding-" + user + "-" + buildRef);
     }
 
     @After
@@ -151,6 +155,29 @@ public class NativeLibraryTempDirectoryTest {
         assertEquals("library rewritten", fileKey, fileKey(library));
         assertEquals("library rewritten", lastModified, library.lastModified());
         assertOnlyFinalDirectoryLeft();
+    }
+
+    /**
+     * A container started with <code>-u &lt;uid&gt;</code> and no passwd entry: <code>user.name</code> is
+     * <code>?</code>, but the owner of the files is reported as the uid. The directory was rejected as foreign at every
+     * start before (warning, private copy).
+     */
+    @Test
+    public void userWithoutNameReusesItsDirectory() throws Exception {
+        assumePosix();
+        childJvmOptions.add("-Duser.name=?");
+        File directory = new File(tmpDir, "SevenZipJBinding-_-" + buildRef);
+        ChildResult first = runChild("init");
+        first.assertOkWithoutWarning();
+        assertEquals(directory.getAbsolutePath(), first.directory());
+        File library = new File(directory, libraryNames.get(0));
+        Object fileKey = fileKey(library);
+
+        ChildResult second = runChild("init");
+        second.assertOkWithoutWarning();
+        assertEquals(directory.getAbsolutePath(), second.directory());
+        assertEquals("library rewritten", fileKey, fileKey(library));
+        assertEquals("leftovers: " + Arrays.toString(tmpDir.listFiles()), 1, tmpDir.listFiles().length);
     }
 
     @Test
@@ -407,14 +434,15 @@ public class NativeLibraryTempDirectoryTest {
         }
     }
 
-    private static List<String> childCommand(File extractDir, File extraClassPath, String... args) {
+    private List<String> childCommand(File extractDir, File extraClassPath, String... args) {
         String java = System.getProperty("java.home") + File.separator + "bin" + File.separator + "java";
         String classPath = System.getProperty("java.class.path");
         if (extraClassPath != null) {
             classPath += File.pathSeparator + extraClassPath.getAbsolutePath();
         }
-        List<String> command = new ArrayList<String>(
-                Arrays.asList(java, "-Xmx64m", "-cp", classPath, Child.class.getName(), extractDir.getAbsolutePath()));
+        List<String> command = new ArrayList<String>(Arrays.asList(java, "-Xmx64m"));
+        command.addAll(childJvmOptions);
+        command.addAll(Arrays.asList("-cp", classPath, Child.class.getName(), extractDir.getAbsolutePath()));
         command.addAll(Arrays.asList(args));
         return command;
     }

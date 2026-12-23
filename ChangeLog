@@ -15,9 +15,11 @@ Release - next (in development)
 	    in one atomic step. Once the sub-directory exists it is complete and
 	    is never changed;
 	  - an existing sub-directory is used only if it belongs to the current
-	    user, isn't writable by group or others and all hashes match.
-	    Otherwise, if it is the user's own (development build, temp cleaner),
-	    it is renamed away, deleted and created again;
+	    user, isn't writable by group or others and all hashes match (the
+	    user is the owner of a file the JVM creates, not user.name: a uid
+	    without a passwd entry, e.g. a container started with -u <uid>, has
+	    the user.name '?'). Otherwise, if it is the user's own (development
+	    build, temp cleaner), it is renamed away, deleted and created again;
 	  - if it belongs to another user or the rename keeps failing (3
 	    attempts; e.g. a virus scanner holding the new files), the libraries
 	    are loaded from the unique directory and a warning is printed to
