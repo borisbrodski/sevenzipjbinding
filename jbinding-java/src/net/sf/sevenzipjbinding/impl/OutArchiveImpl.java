@@ -2,6 +2,7 @@ package net.sf.sevenzipjbinding.impl;
 
 import java.io.IOException;
 import java.io.PrintStream;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 import net.sf.sevenzipjbinding.ArchiveFormat;
@@ -59,9 +60,16 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
     private ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
     private boolean closed; // Guarded by lock
 
+    /**
+     * See {@link InArchiveImpl}: serializes the updates (and, for a connected out-archive, the extractions of its
+     * in-archive, which read the same archive stream). Taken before the read lock.
+     */
+    private ReentrantLock operationLock = new ReentrantLock();
+
     protected void setInArchive(IInArchive inArchive) {
         this.inArchive = inArchive;
         lock = ((InArchiveImpl) inArchive).getLock();
+        operationLock = ((InArchiveImpl) inArchive).getOperationLock();
     }
 
     protected void featureSetHeaderEncryption(boolean enabled) {
@@ -188,7 +196,7 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
      */
     public void updateItems(ISequentialOutStream outStream, int numberOfItems, IOutCreateCallback<T> outUpdateCallback)
             throws SevenZipException {
-        lockForCall();
+        lockForOperation();
         Throwable thrown = null;
         try {
             doUpdateItems(outStream, numberOfItems, outUpdateCallback);
@@ -196,7 +204,7 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
             thrown = t;
             throw t;
         } finally {
-            unlockAfterCall(thrown);
+            unlockAfterOperation(thrown);
         }
     }
 
@@ -211,7 +219,7 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
      */
     public void createArchive(ISequentialOutStream outStream, int numberOfItems,
             IOutCreateCallback<? extends T> outCreateCallback) throws SevenZipException {
-        lockForCall();
+        lockForOperation();
         Throwable thrown = null;
         try {
             doUpdateItems(outStream, numberOfItems, outCreateCallback);
@@ -219,7 +227,7 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
             thrown = t;
             throw t;
         } finally {
-            unlockAfterCall(thrown);
+            unlockAfterOperation(thrown);
         }
     }
 
@@ -283,6 +291,34 @@ public class OutArchiveImpl<T extends IOutItemBase> implements IOutArchive<T> {
         if (closed) {
             lock.readLock().unlock();
             throw new SevenZipException("OutArchive closed");
+        }
+    }
+
+    /**
+     * Take the operation lock, then the read lock as {@link #lockForCall()}. On return both locks are held and
+     * {@link #unlockAfterOperation(Throwable)} must be called (<code>finally</code>).
+     */
+    private void lockForOperation() throws SevenZipException {
+        operationLock.lock();
+        boolean locked = false;
+        try {
+            lockForCall();
+            locked = true;
+        } finally {
+            if (!locked) {
+                operationLock.unlock();
+            }
+        }
+    }
+
+    /**
+     * Release the locks taken by {@link #lockForOperation()}.
+     */
+    private void unlockAfterOperation(Throwable thrown) {
+        try {
+            unlockAfterCall(thrown);
+        } finally {
+            InArchiveImpl.unlock(operationLock, thrown);
         }
     }
 

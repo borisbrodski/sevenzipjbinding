@@ -25,7 +25,11 @@ public interface IInArchive extends Closeable {
      * Calls to this archive are serialized against <code>close()</code>: if another thread is still inside a method of
      * this archive (or of its connected out-archive), <code>close()</code> waits for that call to return, and a call
      * that starts afterwards throws instead of touching the closed archive. Reading properties from several threads at
-     * once is fine; extraction and update must run one at a time. <code>close()</code> must not be called from a
+     * once is fine. Extractions and updates of the connected out-archive run one at a time: they share the position of
+     * the archive stream, so a second one waits until the running one returns (since 26.06-2.5; before, concurrent
+     * extractions read wrong data). Property reads don't wait for a running extraction. A callback may start another
+     * extraction on the thread running the extraction, but not on one of 7-Zip's worker threads (see
+     * {@link #setThreadCount(int)}): that waits forever. <code>close()</code> must not be called from a
      * callback of this archive (on the thread running the extraction or update): it throws a
      * {@link SevenZipException} instead of deadlocking.
      *

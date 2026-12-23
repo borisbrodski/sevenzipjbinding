@@ -13,10 +13,21 @@ Release - next (in development)
 	  7-Zip-JBinding; fill it, don't keep a reference to it (none of the
 	  streams of the library does). The arrays of both directions are taken
 	  out of the cache for the duration of a call, so concurrent calls on
-	  one stream (two extract() calls on one archive) never share an array.
-	  read() is no longer called for 0 bytes.
-	  Tests: InStreamBufferReuseTest (one array for 30+ reads; concurrent
-	  reads never share one).
+	  one stream never share an array. read() is no longer called for
+	  0 bytes.
+	  Tests: InStreamBufferReuseTest (one array for 30+ reads).
+
+	* Fixed: concurrent extract()/extractSlow() calls on one archive, or an
+	  extraction concurrent with an update of its connected out-archive,
+	  read wrong data (CRC/data errors). They share the position of the
+	  archive stream, which 7-Zip caches (CLockedInStream). They now run one
+	  at a time: a second one waits for the running one. Property reads
+	  still run concurrently and don't wait for an extraction. A callback
+	  running on a 7-Zip worker thread must not start another extraction of
+	  the same archive (it would wait forever).
+	  Tests: InStreamBufferReuseTest (two concurrent extractions, extraction
+	  concurrent with an update: correct data, no overlapping reads; a
+	  property read during an extraction doesn't wait).
 
 	* Fixed: JVM crash (SIGSEGV in the dynamic loader) or "Directory ...
 	  couldn't be created" when several JVMs initialized 7-Zip-JBinding from

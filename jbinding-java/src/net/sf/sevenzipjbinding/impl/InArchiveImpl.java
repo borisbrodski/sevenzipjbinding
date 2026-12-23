@@ -1,6 +1,7 @@
 package net.sf.sevenzipjbinding.impl;
 
 import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 import net.sf.sevenzipjbinding.ArchiveFormat;
@@ -142,11 +143,19 @@ public final class InArchiveImpl implements IInArchive {
     private boolean closed; // Guarded by lock
 
     /**
+     * Serializes the operations reading the archive stream: extractions and updates of the connected out-archive. They
+     * share the position of the archive stream (7-Zip caches it), so two of them running at once read wrong data. Taken
+     * before the read lock: a waiting operation doesn't hold up {@link #close()}. Reentrant: a callback may start
+     * another operation on the same thread. Shared with the connected {@link OutArchiveImpl}.
+     */
+    private final ReentrantLock operationLock = new ReentrantLock();
+
+    /**
      * {@inheritDoc}
      */
     public void extract(int[] indices, boolean testMode, IArchiveExtractCallback extractCallback)
             throws SevenZipException {
-        lockForCall();
+        lockForOperation();
         Throwable thrown = null;
         try {
             applyThreadCount();
@@ -155,7 +164,7 @@ public final class InArchiveImpl implements IInArchive {
             thrown = t;
             throw t;
         } finally {
-            unlockAfterCall(thrown);
+            unlockAfterOperation(thrown);
         }
     }
 
@@ -163,7 +172,7 @@ public final class InArchiveImpl implements IInArchive {
      * {@inheritDoc}
      */
     public ExtractOperationResult extractSlow(int index, ISequentialOutStream outStream) throws SevenZipException {
-        lockForCall();
+        lockForOperation();
         Throwable thrown = null;
         try {
             applyThreadCount();
@@ -174,7 +183,7 @@ public final class InArchiveImpl implements IInArchive {
             thrown = t;
             throw t;
         } finally {
-            unlockAfterCall(thrown);
+            unlockAfterOperation(thrown);
         }
     }
 
@@ -184,7 +193,7 @@ public final class InArchiveImpl implements IInArchive {
 
     public ExtractOperationResult extractSlow(int index, ISequentialOutStream outStream, String password)
             throws SevenZipException {
-        lockForCall();
+        lockForOperation();
         Throwable thrown = null;
         try {
             applyThreadCount();
@@ -195,7 +204,7 @@ public final class InArchiveImpl implements IInArchive {
             thrown = t;
             throw t;
         } finally {
-            unlockAfterCall(thrown);
+            unlockAfterOperation(thrown);
         }
     }
 
@@ -682,6 +691,36 @@ public final class InArchiveImpl implements IInArchive {
     }
 
     /**
+     * Take the operation lock and the read lock for an operation reading the archive stream (extraction, update), see
+     * {@link #operationLock}. On return both locks are held and {@link #unlockAfterOperation(Throwable)} must be called
+     * (<code>finally</code>).
+     */
+    void lockForOperation() throws SevenZipException {
+        operationLock.lock();
+        boolean locked = false;
+        try {
+            lockForCall();
+            locked = true;
+        } finally {
+            if (!locked) {
+                operationLock.unlock();
+            }
+        }
+    }
+
+    /**
+     * Release the locks taken by {@link #lockForOperation()}; <code>thrown</code> as in
+     * {@link #unlockAfterCall(Throwable)}.
+     */
+    void unlockAfterOperation(Throwable thrown) {
+        try {
+            unlockAfterCall(thrown);
+        } finally {
+            unlock(operationLock, thrown);
+        }
+    }
+
+    /**
      * Release the read lock taken by {@link #lockForCall()}.
      *
      * @param thrown
@@ -716,6 +755,10 @@ public final class InArchiveImpl implements IInArchive {
 
     ReentrantReadWriteLock getLock() {
         return lock;
+    }
+
+    ReentrantLock getOperationLock() {
+        return operationLock;
     }
 
     private native void nativeConnectOutArchive(OutArchiveImpl<?> outArchiveImpl, ArchiveFormat archiveFormat)

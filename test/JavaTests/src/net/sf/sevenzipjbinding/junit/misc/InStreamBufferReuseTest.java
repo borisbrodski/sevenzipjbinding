@@ -12,6 +12,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -23,7 +24,9 @@ import net.sf.sevenzipjbinding.IInStream;
 import net.sf.sevenzipjbinding.IOutCreateArchive7z;
 import net.sf.sevenzipjbinding.IOutCreateCallback;
 import net.sf.sevenzipjbinding.IOutItem7z;
+import net.sf.sevenzipjbinding.IOutItemAllFormats;
 import net.sf.sevenzipjbinding.ISequentialInStream;
+import net.sf.sevenzipjbinding.PropID;
 import net.sf.sevenzipjbinding.SevenZip;
 import net.sf.sevenzipjbinding.SevenZipException;
 import net.sf.sevenzipjbinding.impl.OutItemFactory;
@@ -34,12 +37,11 @@ import net.sf.sevenzipjbinding.util.ByteArrayStream;
 /**
  * Issue #104: 7-Zip-JBinding passes the same <code>byte[]</code> to {@link ISequentialInStream#read(byte[])} for every
  * chunk of the same size instead of a new array per call, for the archive stream (extraction) and for the item
- * streams (compression). Concurrent reads of one stream (two <code>extract()</code> calls on one archive) never get
- * the same array at the same time.
+ * streams (compression).
  * <p>
- * Note: concurrent <code>extract()</code> calls on one archive don't extract correctly (CRC errors, also before
- * 26.06-2.5): they share the position of the archive stream, which 7-Zip's <code>CLockedInStream</code> caches. The
- * concurrency test checks only the arrays.
+ * Extractions and updates of the connected out-archive share the position of the archive stream, which 7-Zip's
+ * <code>CLockedInStream</code> caches: they run one at a time (before 26.06-2.5 concurrent extractions read wrong
+ * data), while property reads don't wait for them.
  *
  * @author Boris Brodski
  * @since 26.06-2.5
@@ -115,19 +117,15 @@ public class InStreamBufferReuseTest extends JUnitNativeTestBase<VoidContext> {
     }
 
     /**
-     * Archive stream over a byte array with a position per thread (one extraction doesn't move the position of the
-     * other directly).
+     * Archive stream over a byte array. Optionally slow (widens the window for a concurrent read) and with a hook run
+     * on the next read.
      */
     private static class ArchiveStream implements IInStream {
         final byte[] archive;
         final ReadRecorder recorder;
         final boolean slow;
-        final ThreadLocal<long[]> position = new ThreadLocal<long[]>() {
-            @Override
-            protected long[] initialValue() {
-                return new long[1];
-            }
-        };
+        long position;
+        volatile Runnable onNextRead;
 
         ArchiveStream(byte[] archive, ReadRecorder recorder, boolean slow) {
             this.archive = archive;
@@ -136,33 +134,36 @@ public class InStreamBufferReuseTest extends JUnitNativeTestBase<VoidContext> {
         }
 
         public long seek(long offset, int seekOrigin) {
-            long[] pos = position.get();
             switch (seekOrigin) {
             case SEEK_SET:
-                pos[0] = offset;
+                position = offset;
                 break;
             case SEEK_CUR:
-                pos[0] += offset;
+                position += offset;
                 break;
             case SEEK_END:
-                pos[0] = archive.length + offset;
+                position = archive.length + offset;
                 break;
             default:
                 throw new IllegalArgumentException("seek origin " + seekOrigin);
             }
-            return pos[0];
+            return position;
         }
 
         public int read(byte[] reusedBuffer) throws SevenZipException {
+            Runnable hook = onNextRead;
+            if (hook != null) {
+                onNextRead = null;
+                hook.run();
+            }
             recorder.record(reusedBuffer);
             recorder.enter(reusedBuffer);
             try {
-                long[] pos = position.get();
-                int count = (int) Math.max(0, Math.min(reusedBuffer.length, archive.length - pos[0]));
-                System.arraycopy(archive, (int) pos[0], reusedBuffer, 0, count);
-                pos[0] += count;
+                int count = (int) Math.max(0, Math.min(reusedBuffer.length, archive.length - position));
+                System.arraycopy(archive, (int) position, reusedBuffer, 0, count);
+                position += count;
                 if (slow) {
-                    Thread.yield(); // Widen the window in which another read could get the same array
+                    Thread.yield(); // Widen the window in which another read could run
                     Thread.sleep(1);
                 }
                 return count;
@@ -255,25 +256,19 @@ public class InStreamBufferReuseTest extends JUnitNativeTestBase<VoidContext> {
         assertArrayEquals(DATA, extract(inArchive, 0));
     }
 
-    @Test
-    public void concurrentReadsNeverShareABuffer() throws Exception {
-        final byte[][] items = new byte[][] { DATA, DATA2 };
-        byte[] archive = create(items, null);
-        final ReadRecorder recorder = new ReadRecorder();
-        final IInArchive inArchive = closeLater(
-                SevenZip.openInArchive(null, new ArchiveStream(archive, recorder, true)));
-        final CyclicBarrier barrier = new CyclicBarrier(items.length);
+    /** Run the tasks on own threads, released at the same moment; returns the failures */
+    private static List<Throwable> runConcurrently(List<Callable<Void>> tasks) throws InterruptedException {
+        final CyclicBarrier barrier = new CyclicBarrier(tasks.size());
         final List<Throwable> failures = Collections.synchronizedList(new ArrayList<Throwable>());
         List<Thread> threads = new ArrayList<Thread>();
-        for (int i = 0; i < items.length; i++) {
-            final int index = i;
-            Thread thread = new Thread("extract-item-" + index) {
+        for (int i = 0; i < tasks.size(); i++) {
+            final Callable<Void> task = tasks.get(i);
+            Thread thread = new Thread("concurrent-task-" + i) {
                 @Override
                 public void run() {
                     try {
                         barrier.await();
-                        // The result doesn't matter (see the class comment): the reads must overlap without crashing
-                        inArchive.extractSlow(index, new ByteArrayStream(Integer.MAX_VALUE));
+                        task.call();
                     } catch (Throwable e) {
                         failures.add(e);
                     }
@@ -285,8 +280,119 @@ public class InStreamBufferReuseTest extends JUnitNativeTestBase<VoidContext> {
         for (Thread thread : threads) {
             thread.join();
         }
-        assertNull(recorder.sharedArray.get());
+        return failures;
+    }
+
+    @Test
+    public void concurrentExtractionsRunOneAtATime() throws Exception {
+        final byte[][] items = new byte[][] { DATA, DATA2 };
+        byte[] archive = create(items, null);
+        ReadRecorder recorder = new ReadRecorder();
+        final IInArchive inArchive = closeLater(
+                SevenZip.openInArchive(null, new ArchiveStream(archive, recorder, true)));
+        final byte[][] extracted = new byte[items.length][];
+        List<Callable<Void>> tasks = new ArrayList<Callable<Void>>();
+        for (int i = 0; i < items.length; i++) {
+            final int index = i;
+            tasks.add(new Callable<Void>() {
+                public Void call() throws Exception {
+                    extracted[index] = extract(inArchive, index);
+                    return null;
+                }
+            });
+        }
+        List<Throwable> failures = runConcurrently(tasks);
         assertEquals("failures: " + failures, 0, failures.size());
-        assertTrue("the reads didn't overlap: the test proves nothing", recorder.maxConcurrentReads >= 2);
+        assertArrayEquals(DATA, extracted[0]);
+        assertArrayEquals(DATA2, extracted[1]);
+        assertNull(recorder.sharedArray.get());
+        assertEquals("concurrent reads of the archive stream", 1, recorder.maxConcurrentReads);
+    }
+
+    @Test
+    public void extractionAndUpdateRunOneAtATime() throws Exception {
+        final byte[][] items = new byte[][] { DATA, DATA2 };
+        byte[] archive = create(items, null);
+        final IInArchive inArchive = closeLater(
+                SevenZip.openInArchive(null, new ArchiveStream(archive, new ReadRecorder(), true)));
+        final byte[][] extracted = new byte[1][];
+        final ByteArrayStream updated = new ByteArrayStream(Integer.MAX_VALUE);
+        List<Callable<Void>> tasks = new ArrayList<Callable<Void>>();
+        tasks.add(new Callable<Void>() {
+            public Void call() throws Exception {
+                extracted[0] = extract(inArchive, 0);
+                return null;
+            }
+        });
+        tasks.add(new Callable<Void>() {
+            public Void call() throws Exception {
+                // Copies both items: reads them from the archive stream
+                inArchive.getConnectedOutArchive().updateItems(updated, items.length,
+                        new IOutCreateCallback<IOutItemAllFormats>() {
+                            public IOutItemAllFormats getItemInformation(int index,
+                                    OutItemFactory<IOutItemAllFormats> outItemFactory) throws SevenZipException {
+                                return outItemFactory.createOutItem(index);
+                            }
+
+                            public ISequentialInStream getStream(int index) {
+                                throw new IllegalStateException("unchanged item " + index);
+                            }
+
+                            public void setOperationResult(boolean operationResultOk) {
+                                assertTrue(operationResultOk);
+                            }
+
+                            public void setTotal(long total) {
+                            }
+
+                            public void setCompleted(long complete) {
+                            }
+                        });
+                return null;
+            }
+        });
+        List<Throwable> failures = runConcurrently(tasks);
+        assertEquals("failures: " + failures, 0, failures.size());
+        assertArrayEquals(DATA, extracted[0]);
+        IInArchive updatedArchive = closeLater(
+                SevenZip.openInArchive(null, new ByteArrayStream(updated.getBytes(), false)));
+        assertArrayEquals(DATA, extract(updatedArchive, 0));
+        assertArrayEquals(DATA2, extract(updatedArchive, 1));
+    }
+
+    @Test
+    public void propertiesCanBeReadDuringExtraction() throws Exception {
+        byte[] archive = create(new byte[][] { DATA, DATA2 }, null);
+        final ArchiveStream stream = new ArchiveStream(archive, new ReadRecorder(), false);
+        final IInArchive inArchive = closeLater(SevenZip.openInArchive(null, stream));
+        final AtomicReference<Object> size = new AtomicReference<Object>();
+        final AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        stream.onNextRead = new Runnable() {
+            public void run() {
+                // The extraction is running on this thread: another thread reads a property and must not wait for it
+                Thread reader = new Thread("property-reader") {
+                    @Override
+                    public void run() {
+                        try {
+                            size.set(inArchive.getProperty(1, PropID.SIZE));
+                        } catch (Throwable e) {
+                            failure.set(e);
+                        }
+                    }
+                };
+                reader.start();
+                try {
+                    reader.join(10000);
+                } catch (InterruptedException e) {
+                    failure.set(e);
+                }
+                if (reader.isAlive()) {
+                    failure.set(new AssertionError("the property read waits for the extraction"));
+                }
+            }
+        };
+        assertArrayEquals(DATA, extract(inArchive, 0));
+        assertNull(failure.get());
+        assertEquals("size read during the extraction", Long.valueOf(DATA2.length), size.get());
     }
 }
