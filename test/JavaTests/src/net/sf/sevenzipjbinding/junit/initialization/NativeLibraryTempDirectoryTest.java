@@ -109,8 +109,9 @@ public class NativeLibraryTempDirectoryTest {
         }
         assertTrue(libraryNames.size() > 0);
         // Spelled out on purpose (not computed by the code under test). A user without a passwd entry (container
-        // started with -u <uid>) has the user.name '?', written as '_'.
-        String user = System.getProperty("user.name").replaceAll("[^A-Za-z0-9._-]", "_");
+        // started with -u <uid>) has the user.name '?': the directory is named after the uid then.
+        String user = System.getProperty("user.name");
+        user = user.equals("?") ? "uid" + uidOf(tmpDir) : user.replaceAll("[^A-Za-z0-9._-]", "_");
         buildRef = properties.getProperty("build.ref");
         finalDir = new File(tmpDir, "SevenZipJBinding-" + user + "-" + buildRef);
     }
@@ -166,7 +167,7 @@ public class NativeLibraryTempDirectoryTest {
     public void userWithoutNameReusesItsDirectory() throws Exception {
         assumePosix();
         childJvmOptions.add("-Duser.name=?");
-        File directory = new File(tmpDir, "SevenZipJBinding-_-" + buildRef);
+        File directory = new File(tmpDir, "SevenZipJBinding-uid" + uidOf(tmpDir) + "-" + buildRef);
         ChildResult first = runChild("init");
         first.assertOkWithoutWarning();
         assertEquals(directory.getAbsolutePath(), first.directory());
@@ -376,6 +377,11 @@ public class NativeLibraryTempDirectoryTest {
     private void assumePosix() {
         assumeTrue("POSIX file system needed",
                 Files.getFileAttributeView(tmpDir.toPath(), PosixFileAttributeView.class) != null);
+    }
+
+    /** The uid of this process: the owner of a directory the test created */
+    private static int uidOf(File ownDirectory) throws IOException {
+        return ((Integer) Files.getAttribute(ownDirectory.toPath(), "unix:uid", LinkOption.NOFOLLOW_LINKS)).intValue();
     }
 
     private static Object fileKey(File file) throws IOException {

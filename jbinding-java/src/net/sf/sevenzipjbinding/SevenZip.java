@@ -64,7 +64,8 @@ import net.sf.sevenzipjbinding.impl.VolumedArchiveInStream;
  * <code>/ChosenPlatform/sevenzipjbinding-lib.properties</code> on the class path. The list contains names and hashes of
  * the dynamic libraries located in the <code>/ChosenPlatform/</code> directory in the same jar.</li>
  * <li>The dynamic libraries for the chosen platform are copied to the sub-directory
- * <code>SevenZipJBinding-&lt;user&gt;-&lt;build-ref&gt;</code> of the temporary directory. If not passed as a parameter
+ * <code>SevenZipJBinding-&lt;user&gt;-&lt;build-ref&gt;</code> of the temporary directory (<code>uid&lt;uid&gt;</code>
+ * instead of <code>&lt;user&gt;</code> for a user without a name). If not passed as a parameter
  * for one of <code>initSevenZipFromPlatformJAR(...)</code> methods, the temporary directory is determined using system
  * property <code>java.io.tmpdir</code>.</li>
  * <li>An existing sub-directory is reused only if it belongs to the current user, isn't writable by other users and

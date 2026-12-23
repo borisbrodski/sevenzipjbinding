@@ -117,8 +117,11 @@ final class NativeLibraryExtractor {
     private final List<String> libraryNames;
     private final List<String> libraryHashes;
     private final File tmpDirectory;
-    private final String directoryName;
+    private final String buildRef;
+    private String directoryName;
+    private boolean currentUserProbed;
     private UserPrincipal currentUser;
+    private Integer currentUid;
 
     NativeLibraryExtractor(String platform, List<String> libraryNames, List<String> libraryHashes,
             File tmpDirectory, String buildRef) {
@@ -126,22 +129,41 @@ final class NativeLibraryExtractor {
         this.libraryNames = libraryNames;
         this.libraryHashes = libraryHashes;
         this.tmpDirectory = tmpDirectory;
-        this.directoryName = directoryName(buildRef);
+        this.buildRef = buildRef;
     }
 
     /**
      * Name of the directory holding the libraries: <code>SevenZipJBinding-&lt;user&gt;-&lt;build-ref&gt;</code>.
      *
+     * @param userPart
+     *            the user, see {@link #userPartForPath(String, Integer)}
      * @param buildRef
      *            build reference of the platform jar
      * @return the directory name
      */
-    static String directoryName(String buildRef) {
-        return DIRECTORY_PREFIX + userNameForPath() + "-" + buildRef;
+    static String directoryName(String userPart, String buildRef) {
+        return DIRECTORY_PREFIX + userPart + "-" + buildRef;
     }
 
-    static String userNameForPath() {
-        String userName = System.getProperty("user.name", "");
+    /**
+     * The user part of the directory name: the user name with unsafe characters replaced by <code>_</code>. A user
+     * without a name (a uid without a passwd entry, e.g. a container started with <code>-u &lt;uid&gt;</code>) has the
+     * <code>user.name</code> <code>?</code>: then <code>uid&lt;uid&gt;</code>, so that two such users don't share a
+     * name.
+     *
+     * @param userName
+     *            value of <code>user.name</code>
+     * @param uid
+     *            uid of the current user, <code>null</code> if unknown
+     * @return the user part, never empty
+     */
+    static String userPartForPath(String userName, Integer uid) {
+        if (userName == null) {
+            userName = "";
+        }
+        if (uid != null && (userName.length() == 0 || userName.equals("?"))) {
+            return "uid" + uid;
+        }
         StringBuilder result = new StringBuilder();
         for (int i = 0; i < userName.length() && result.length() < 64; i++) {
             char c = userName.charAt(i);
@@ -160,6 +182,13 @@ final class NativeLibraryExtractor {
      *             if a library can't be read from the platform jar, doesn't match its hash or can't be written
      */
     File extract() throws SevenZipNativeInitializationException {
+        String userName = System.getProperty("user.name", "");
+        Integer uid = null;
+        if (userName.length() == 0 || userName.equals("?")) {
+            probeCurrentUser();
+            uid = currentUid;
+        }
+        directoryName = directoryName(userPartForPath(userName, uid), buildRef);
         Path finalDirectory = tmpDirectory.toPath().resolve(directoryName);
         Path privateDirectory = null;
         try {
@@ -268,24 +297,35 @@ final class NativeLibraryExtractor {
      * <code>?</code>, while the owner of its files is reported as the uid.
      */
     private boolean isCurrentUser(UserPrincipal owner) {
-        if (currentUser == null) {
-            currentUser = findCurrentUser();
-        }
+        probeCurrentUser();
         if (currentUser != null) {
             return owner.equals(currentUser);
         }
         return owner.getName().equals(System.getProperty("user.name"));
     }
 
-    private UserPrincipal findCurrentUser() {
+    /**
+     * Sets {@link #currentUser} and, where the <code>unix</code> attribute view exists, {@link #currentUid} from a file
+     * this JVM creates (once).
+     */
+    private void probeCurrentUser() {
+        if (currentUserProbed) {
+            return;
+        }
+        currentUserProbed = true;
         Path probe = null;
         try {
             probe = Files.createTempFile(tmpDirectory.toPath(), DIRECTORY_PREFIX + "owner-", ".tmp");
-            return Files.getOwner(probe, LinkOption.NOFOLLOW_LINKS);
+            currentUser = Files.getOwner(probe, LinkOption.NOFOLLOW_LINKS);
+            try {
+                currentUid = (Integer) Files.getAttribute(probe, "unix:uid", LinkOption.NOFOLLOW_LINKS);
+            } catch (RuntimeException e) {
+                // No 'unix' view (Windows, some JVMs): the name stays
+            }
         } catch (IOException e) {
-            return null;
+            // Can't create a file: the extraction fails later with a clear message
         } catch (UnsupportedOperationException e) {
-            return null;
+            // No owners
         } finally {
             if (probe != null) {
                 probe.toFile().delete();
