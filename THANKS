@@ -51,6 +51,9 @@ Special thanks to
 
 - Alexei Osipov for pointing out the byte[] allocation per chunk in the output streams (issue #69)
 
+- wanglou-xsj for profiling large extractions on Android (Perfetto) and finding the byte[] allocation
+  per chunk on the input side, with a prototype of native file streams (issues #104, #109)
+
 - sn0x-sharma for pushing for a security policy and advisories for the outdated releases (issue #97)
 
 - hnviradiya for reporting the 4 GB file that came out as 8 MB from a hybrid ISO/UDF image (issue #55)
@@ -59,6 +62,9 @@ Special thanks to
 
 - dev747368 for the reproducer of bug #70 (JVM crash when one thread reads item properties while
   another closes the archive) and ahadas (muCommander) for reporting the same crash on macOS (bug #62)
+
+- manbo1987 and dev747368 (Ghidra) for reporting the JVM crashes when several JVMs start
+  7-Zip-JBinding at the same time (issues #45, #50)
 
 - Alexandru Sclearuc (RocketRide) for hiding the statically linked C++ runtime of the ELF native
   library, which crashed C++ code loaded later into the same process (pull request #95)
@@ -74,7 +80,7 @@ Special thanks to
 - John Nash for fixing the threaded library initialization (pull request #2)
 
 - Fredrik Claesson (omicronapps) for the Android JNI and Java support (android branch,
-  pull requests #38, #39)
+  pull requests #38, #39) and the first port of the unit tests to Android (pull request #40)
 
 - Anna for making the native code compile with gcc 4.0.1
 
