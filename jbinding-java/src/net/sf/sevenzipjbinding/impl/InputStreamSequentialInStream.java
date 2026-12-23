@@ -28,19 +28,19 @@ public class InputStreamSequentialInStream implements ISequentialInStream {
     /**
      * {@inheritDoc}
      */
-    public int read(byte[] data) throws SevenZipException {
-        if (data.length == 0) {
+    public int read(byte[] reusedBuffer) throws SevenZipException {
+        if (reusedBuffer.length == 0) {
             return 0;
         }
 
         try {
-            int result = inputStream.read(data);
+            int result = inputStream.read(reusedBuffer);
             if (result < 0) {
                 return 0;
             }
             return result;
         } catch (IOException e) {
-            throw new SevenZipException("Error reading " + data.length + " bytes out of InputStream", e);
+            throw new SevenZipException("Error reading " + reusedBuffer.length + " bytes out of InputStream", e);
         }
     }
 

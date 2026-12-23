@@ -5,6 +5,7 @@
 #include "Common/MyCom.h"
 
 #include "CPPToJavaAbstract.h"
+#include "ReusableByteArray.h"
 #include "JavaStatInfos/JavaPackageSevenZip.h"
 
 class CPPToJavaSequentialInStream :
@@ -13,6 +14,7 @@ class CPPToJavaSequentialInStream :
     public CMyUnknownImp
 {
     jni::ISequentialInStream * _iSequentialInStream;
+    ReusableByteArray _buffer; // The byte[] given to read(), see Read()
 
 public:
     CPPToJavaSequentialInStream(JBindingSession & jbindingSession, JNIEnv * initEnv, jobject sequentialInStream)
@@ -22,7 +24,7 @@ public:
         TRACE_OBJECT_CREATION("CPPToJavaSequentialInStream")
     }
 
-    virtual ~CPPToJavaSequentialInStream() {}
+    virtual ~CPPToJavaSequentialInStream();
 
 public:
     Z7_IFACE_COM7_IMP_NONFINAL(ISequentialInStream)

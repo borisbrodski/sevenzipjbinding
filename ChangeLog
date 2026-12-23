@@ -3,6 +3,21 @@
 
 Release - next (in development)
 
+	* Performance: reading no longer allocates a new byte[] per chunk (issue
+	  #104, input side of #69). ISequentialInStream.read() and
+	  IInStream.read() get the same array for every chunk of the same size,
+	  for the archive stream (opening, extraction) and the item streams of a
+	  compression; the parameter is called reusedBuffer now. A stored 2.8 GB
+	  item meant 2.8 GB of short-lived 128 KiB arrays, a GC storm on Android.
+	  Behavior change for custom streams: the array belongs to
+	  7-Zip-JBinding; fill it, don't keep a reference to it (none of the
+	  streams of the library does). The arrays of both directions are taken
+	  out of the cache for the duration of a call, so concurrent calls on
+	  one stream (two extract() calls on one archive) never share an array.
+	  read() is no longer called for 0 bytes.
+	  Tests: InStreamBufferReuseTest (one array for 30+ reads; concurrent
+	  reads never share one).
+
 	* Fixed: JVM crash (SIGSEGV in the dynamic loader) or "Directory ...
 	  couldn't be created" when several JVMs initialized 7-Zip-JBinding from
 	  the platform jar at the same time with a fresh temporary directory

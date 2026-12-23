@@ -22,31 +22,19 @@ STDMETHODIMP CPPToJavaSequentialOutStream::Write(const void *data, UInt32 size,
 
     jint result;
     if (_iReusableBufferOutStream) {
-        if (_bufferLength < (jsize) size) {
-            // Grow the buffer to the largest chunk seen; 7-Zip's chunks have a constant size per coder, so this
-            // happens once or twice per stream.
-            jbyteArray newBuffer = jniEnvInstance->NewByteArray((jsize) size);
-            if (newBuffer == NULL) {
-                jniEnvInstance.exceptionCheck(); // OutOfMemoryError
-                return S_FALSE;
-            }
-            jbyteArray newGlobalBuffer = (jbyteArray) jniEnvInstance->NewGlobalRef(newBuffer);
-            jniEnvInstance->DeleteLocalRef(newBuffer);
-            if (newGlobalBuffer == NULL) {
-                jniEnvInstance.exceptionCheck();
-                return S_FALSE;
-            }
-            if (_buffer) {
-                jniEnvInstance->DeleteGlobalRef(_buffer);
-            }
-            _buffer = newGlobalBuffer;
-            _bufferLength = (jsize) size;
+        // Grows to the largest chunk seen; 7-Zip's chunks have a constant size per coder, so this happens once or
+        // twice per stream. Thread-safe, see ReusableByteArray (issue #104).
+        jsize bufferLength;
+        jbyteArray buffer = _buffer.take(jniEnvInstance, (jsize) size, false, &bufferLength);
+        if (buffer == NULL) {
+            return S_FALSE; // OutOfMemoryError, reported
         }
-        jniEnvInstance->SetByteArrayRegion(_buffer, 0, (jsize) size, (const jbyte*) data);
-
+        jniEnvInstance->SetByteArrayRegion(buffer, 0, (jsize) size, (const jbyte*) data);
         // public int write(byte[] buffer, int offset, int length);
-        result = _iReusableBufferOutStream->write(jniEnvInstance, _javaImplementation, _buffer, 0, (jint) size);
-        if (jniEnvInstance.exceptionCheck()) {
+        result = _iReusableBufferOutStream->write(jniEnvInstance, _javaImplementation, buffer, 0, (jint) size);
+        bool failed = jniEnvInstance.exceptionCheck(); // Before any other JNI call
+        _buffer.giveBack(jniEnvInstance, buffer, bufferLength);
+        if (failed) {
             return S_FALSE;
         }
     } else {

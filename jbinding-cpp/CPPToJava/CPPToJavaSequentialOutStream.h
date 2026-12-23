@@ -3,6 +3,7 @@
 
 #include "7zip/Archive/IArchive.h"
 #include "CPPToJavaAbstract.h"
+#include "ReusableByteArray.h"
 #include "Common/MyCom.h"
 #include "JavaStatInfos/JavaPackageSevenZip.h"
 
@@ -11,11 +12,10 @@ class CPPToJavaSequentialOutStream : public CPPToJavaAbstract,
                                      public CMyUnknownImp {
 private:
   jni::ISequentialOutStream *_iSequentialOutStream;
-  // Set if the Java object implements IReusableBufferOutStream: Write() then hands it the same byte[] (_buffer, a
-  // global reference grown on demand) with the chunk length instead of a new array per call (issue #69).
+  // Set if the Java object implements IReusableBufferOutStream: Write() then hands it the same byte[] (_buffer, grown
+  // on demand) with the chunk length instead of a new array per call (issue #69).
   jni::IReusableBufferOutStream *_iReusableBufferOutStream;
-  jbyteArray _buffer;
-  jsize _bufferLength;
+  ReusableByteArray _buffer;
 
 public:
   CPPToJavaSequentialOutStream(JBindingSession &jbindingSession,
@@ -29,16 +29,14 @@ public:
             jni::IReusableBufferOutStream::_isInstance(initEnv, javaSequentialOutStreamImpl)
                 ? jni::IReusableBufferOutStream::_getInstanceFromObject(initEnv, javaSequentialOutStreamImpl)
                 : NULL),
-        _buffer(NULL), _bufferLength(0) {
+        _buffer() {
     TRACE_OBJECT_CREATION("CPPToJavaSequentialOutStream")
   }
 
   virtual ~CPPToJavaSequentialOutStream() {
-    if (_buffer) {
+    if (!_buffer.isEmpty()) {
       JNIEnvInstance jniEnvInstance(_jbindingSession);
-      if (jniEnvInstance.isValid()) { // else: thread not attached (heap full), leak the global reference
-        jniEnvInstance->DeleteGlobalRef(_buffer);
-      }
+      _buffer.release(jniEnvInstance);
     }
   }
 

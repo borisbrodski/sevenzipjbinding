@@ -113,6 +113,7 @@ import net.sf.sevenzipjbinding.junit.misc.InStreamReadContractTest;
 import net.sf.sevenzipjbinding.junit.misc.OutStreamWriteContractTest;
 import net.sf.sevenzipjbinding.junit.misc.ItemTypeTest;
 import net.sf.sevenzipjbinding.junit.misc.JniReferencesTest;
+import net.sf.sevenzipjbinding.junit.misc.InStreamBufferReuseTest;
 import net.sf.sevenzipjbinding.junit.misc.ReusableBufferOutStreamTest;
 import net.sf.sevenzipjbinding.junit.misc.OutOfMemoryInCallbackTest;
 import net.sf.sevenzipjbinding.junit.misc.NativeLibraryExportsTest;
@@ -538,6 +539,7 @@ public class AllTestSuite extends TestSuite {
             AutodetectFormatOrderTest.class, //
             ItemTypeTest.class, //
             ReusableBufferOutStreamTest.class, //
+            InStreamBufferReuseTest.class, //
     };
     /** Own bundle: ctest JUnit-low-memory runs it with -Xmx100M. */
     static Class<?>[] lowMemoryTests = { //

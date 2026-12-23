@@ -58,9 +58,9 @@ public class RandomAccessFileInStream implements IInStream {
     /**
      * {@inheritDoc}
      */
-    public synchronized int read(byte[] data) throws SevenZipException {
+    public synchronized int read(byte[] reusedBuffer) throws SevenZipException {
         try {
-            int read = randomAccessFile.read(data);
+            int read = randomAccessFile.read(reusedBuffer);
             if (read == -1) {
                 return 0;
             } else {

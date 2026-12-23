@@ -211,12 +211,12 @@ public class VolumedArchiveInStream implements IInStream {
      * {@inheritDoc}
      */
 
-    public synchronized int read(byte[] data) throws SevenZipException {
+    public synchronized int read(byte[] reusedBuffer) throws SevenZipException {
         if (absoluteLength != -1 && absoluteOffset >= absoluteLength) {
             return 0;
         }
 
-        int read = currentInStream.read(data);
+        int read = currentInStream.read(reusedBuffer);
 
         absoluteOffset += read;
         currentVolumeOffset += read;

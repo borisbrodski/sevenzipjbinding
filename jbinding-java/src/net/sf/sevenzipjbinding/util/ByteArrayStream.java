@@ -133,8 +133,8 @@ public class ByteArrayStream implements IInStream, IOutStream {
     /**
      * {@inheritDoc}
      */
-    public int read(byte[] data) throws SevenZipException {
-        return read(data, 0, data.length);
+    public int read(byte[] reusedBuffer) throws SevenZipException {
+        return read(reusedBuffer, 0, reusedBuffer.length);
     }
 
     /**

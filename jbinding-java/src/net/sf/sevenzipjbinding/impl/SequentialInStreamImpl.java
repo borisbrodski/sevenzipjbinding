@@ -31,13 +31,13 @@ public class SequentialInStreamImpl implements ISequentialInStream {
     /**
      * {@inheritDoc}
      */
-    public int read(byte[] data) throws SevenZipException {
-        if (data.length == 0) {
+    public int read(byte[] reusedBuffer) throws SevenZipException {
+        if (reusedBuffer.length == 0) {
             return 0;
         }
 
         try {
-            int read = inputStream.read(data);
+            int read = inputStream.read(reusedBuffer);
             if (read < 0) {
                 return 0;
             }
