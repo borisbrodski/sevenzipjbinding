@@ -9,8 +9,13 @@ name: Android build & test
 # Real ARM hardware (arm64-v8a, armeabi-v7a) is tested locally on a phone; there is no fast ARM emulator on
 # the x86 runners.
 # Manual-only:  gh workflow run android.yml --ref candidate
+# GitHub starts a workflow by hand only if its file is on the default branch. Until this one is (first
+# release with Android), start it by pushing the commit to the branch ci-android:
+#   git push -f origin candidate:ci-android
 on:
   workflow_dispatch:
+  push:
+    branches: [ci-android]
 
 # Least privilege: the jobs only read the repo.
 permissions:
