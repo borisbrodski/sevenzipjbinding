@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    // Not a sub-package of net.sf.sevenzipjbinding: the consumer rules of the AAR keep that package, and the
+    // classes of this application have to be renamed by R8 like those of any other application.
+    namespace = 'consumerapp.smoke'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'consumerapp.smoke'
+        minSdk = 21
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1'
+    }
+
+    buildTypes {
+        release {
+            // The point of the test: R8 with nothing but the rules the AAR brings along.
+            minifyEnabled = true
+            shrinkResources = false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            signingConfig = signingConfigs.debug
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // Store the libraries uncompressed and page aligned, as the Android Gradle plugin does anyway from
+            // minSdk 23: Android 6 and newer map them from the APK, Android 5 still extracts them.
+            useLegacyPackaging = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+    implementation "net.sf.sevenzipjbinding:sevenzipjbinding-android:${providers.gradleProperty('sevenZipJBindingVersion').get()}"
+}

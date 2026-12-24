@@ -38,6 +38,15 @@ IF(NOT "${JAVA_JDK}" STREQUAL "${JAVA_JDK_OLD}")
     SET(JAVA_JDK_OLD "${JAVA_JDK}" CACHE INTERNAL "Internal: Old copy of JAVA_JDK" FORCE)
 ENDIF()
 
+IF(ANDROID)
+    # The NDK has its own jni.h in the sysroot (no jni_md.h); the headers of the build host's JDK don't fit.
+    SET(JAVA_INCLUDE_PATH  "${CMAKE_SYSROOT}/usr/include" CACHE PATH "Include path for jni.h" FORCE)
+    SET(JAVA_INCLUDE_PATH2 "${CMAKE_SYSROOT}/usr/include" CACHE PATH "Include path for jni_md.h" FORCE)
+    IF(NOT EXISTS "${JAVA_INCLUDE_PATH}/jni.h")
+        MESSAGE(FATAL_ERROR "No jni.h in the NDK sysroot: ${JAVA_INCLUDE_PATH}")
+    ENDIF()
+ENDIF()
+
 IF(NOT JAVA_INCLUDE_PATH)
     MESSAGE("-- Looking for java JNI jni.h include path")
     FIND_FILE(JAVA_JNI_H

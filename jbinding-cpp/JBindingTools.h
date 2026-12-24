@@ -143,11 +143,20 @@ private:
             jint result;
 #ifdef __ANDROID__
             // The NDK's jni.h declares AttachCurrentThread(JNIEnv **, void *), the JDK's (void **, void *)
-            if ((result = _vm->AttachCurrentThread(&threadContext._env, NULL))
+            result = _vm->AttachCurrentThread(&threadContext._env, NULL);
 #else
-            if ((result = _vm->AttachCurrentThread((void**) &threadContext._env, NULL))
+            result = _vm->AttachCurrentThread((void**) &threadContext._env, NULL);
 #endif
-                    || threadContext._env == NULL) {
+            bool attached = !result && threadContext._env != NULL;
+            // A thread 7-Zip created: give the user's callbacks the class loader of the calling Java thread
+            if (attached && !jni::prepareAttachedThread(threadContext._env, contextClassLoader)) {
+                // Attached, but without a java.lang.Thread (Android 5 with a full Java heap)
+                TRACE("New thread was attached, but can't be used")
+                threadContext._env->ExceptionClear();
+                _vm->DetachCurrentThread();
+                attached = false;
+            }
+            if (!attached) {
                 // Attaching creates a java.lang.Thread: fails if the Java heap is full. Don't abort the JVM:
                 // the callback returns E_OUTOFMEMORY to 7-Zip (JNIEnvInstance::isValid()) and the Java thread
                 // that started the operation gets the error.
@@ -167,10 +176,6 @@ private:
             }
             threadContext._wasAttached = true;
             TRACE("Thread attached. New env=" << (void *)threadContext._env);
-            if (contextClassLoader) {
-                // A thread 7-Zip created: give the user's callbacks the class loader of the calling Java thread
-                jni::setContextClassLoader(threadContext._env, contextClassLoader);
-            }
         }
         if (threadContext._javaNativeContext.size()) {
             *jniNativeCallContext = *threadContext._javaNativeContext.begin();

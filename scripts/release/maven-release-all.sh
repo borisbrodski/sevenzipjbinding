@@ -35,6 +35,8 @@ $SCRIPT_DIR/maven-release-jar.sh sevenzipjbinding-$VERSION-Windows-amd64.zip    
 $SCRIPT_DIR/maven-release-jar.sh sevenzipjbinding-$VERSION-Windows-x86.zip      "$REPO" -windows-x86
 $SCRIPT_DIR/maven-release-jar.sh sevenzipjbinding-$VERSION-Windows-arm64.zip    "$REPO" -windows-arm64
 $SCRIPT_DIR/maven-release-jar.sh sevenzipjbinding-$VERSION-FreeBSD-amd64.zip    "$REPO" -freebsd-amd64
+# Android (since 26.06-2.5): artifact sevenzipjbinding-android, packaging aar, all four ABIs
+$SCRIPT_DIR/maven-release-jar.sh sevenzipjbinding-$VERSION-Android.zip          "$REPO" -android
 
  
 

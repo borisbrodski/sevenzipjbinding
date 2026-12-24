@@ -3,6 +3,61 @@
 
 Release - next (in development)
 
+	* New: Android. One artifact for Android applications,
+	    net.sf.sevenzipjbinding:sevenzipjbinding-android (an AAR)
+	  with the classes, the native library for arm64-v8a, armeabi-v7a,
+	  x86_64 and x86 (NDK r28, API level 21+, 64-bit libraries aligned for
+	  16 KB pages, C++ runtime linked statically) and the R8/ProGuard
+	  consumer rules. Nothing else is needed: the library initializes
+	  itself on first use. On Android the automatic initialization and the
+	  SevenZip.initSevenZipFromPlatformJAR(...) methods load the library of
+	  the application with System.loadLibrary("7-Zip-JBinding") (no platform
+	  jar, nothing copied to a temporary directory).
+	  Build: android/build-aar.sh (four NDK builds, the AAR and the release
+	  zip sevenzipjbinding-<version>-Android.zip). Tests: the JUnit suite
+	  runs from the AAR on a device or emulator with
+	  android/test/run-android-tests.sh (dalvikvm; --r8 runs it shrunk and
+	  obfuscated with the consumer rules), see android/README.md.
+
+	* Fixed: on Android 5 and 6 the error messages naming the archive
+	  format were garbled and showed a random number, for example "Error
+	  creating 'S' archive with -1426052480 items". The format name is a
+	  wide string, and the C library of these Android versions can't format
+	  wide strings ("%S"). The names are converted to UTF-8 now, on every
+	  platform. Tests: NativeErrorMessageTest.
+
+	* Android 5 and 6 (API level 21-23), two limits of these versions:
+	  - no java.util.OptionalInt: ItemType.of() no longer uses it;
+	    ItemType.unixMode() and WindowsAttributes.unixMode() return
+	    OptionalInt and need API level 24 or core library desugaring;
+	  - the Android runtime aborts the process when a thread of 7-Zip is
+	    attached to the VM while the Java heap is full (art/runtime/
+	    thread.cc, Thread::CreatePeer: "No pending exception expected:
+	    java.lang.OutOfMemoryError"); Android 7 and the desktop JVMs fail
+	    the attachment, and the operation ends with an OutOfMemoryError.
+	    Where the runtime attached such a thread without a java.lang.Thread
+	    instead, 7-Zip-JBinding itself aborted ("Thread.currentThread()
+	    failed"): it now detaches the thread and reports the error like a
+	    failed attachment.
+
+	* Tests on Android: the suite runs on API level 21, 23, 24, 28 and 36.
+	  - ZipContentComparator (all "multiple files" tests) relied on
+	    InputStream.available() answering with the remaining size of a zip
+	    entry; Android 5 and 6 answer 1 for a stored entry. It reads until
+	    the end of the expected data now, and newly checks that an item
+	    extracted without an error isn't shorter than expected.
+	  - CallbacksReleasedTest runs each operation in its own method and
+	    collects with Runtime.gc() (System.gc() only notes the request on
+	    Android; the interpreter keeps the arguments of a call reachable
+	    until the caller returns).
+	  - OutOfMemoryInCallbackTest uses one compression thread on API level
+	    21-23 (see above). Tests reading files use java.io (java.nio.file:
+	    API level 26). VersionTest compares with the version of the AAR.
+	  - android/test/consumer-app: a minimal application built with Gradle
+	    and the Android Gradle plugin against the AAR (resolved by its POM
+	    from a local Maven repository), shrunk and obfuscated by R8 with
+	    the consumer rules only, started on the devices for every ABI.
+
 	* New: util.ArchiveItemInputStream, a java.io.InputStream over the
 	  content of one archive item (issue #108), for code that pulls data
 	  (parsers, uploads, Files.copy()):

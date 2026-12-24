@@ -1,0 +1,11 @@
+# 7-Zip-JBinding: consumer rules for R8 and ProGuard, applied to every app that uses the AAR.
+#
+# The native library finds the classes, methods and fields of 7-Zip-JBinding by name (JNI), and calls the
+# methods of the callback and stream interfaces an application implements. Nothing of the library may be
+# renamed or removed.
+-keep class net.sf.sevenzipjbinding.** { *; }
+-keepattributes Signature,InnerClasses,EnclosingMethod,Exceptions
+
+# The desktop JVM part of the initialization (platform jars) is never used on Android. It needs
+# java.nio.file, which Android has from API level 26.
+-dontwarn java.nio.file.**

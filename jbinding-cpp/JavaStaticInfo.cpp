@@ -123,15 +123,23 @@ jobject newContextClassLoaderGlobalRef(JNIEnv * env) {
     return result;
 }
 
-void setContextClassLoader(JNIEnv * env, jobject classLoader) {
-    jobject thread = env->CallStaticObjectMethod(g_threadClass, g_currentThreadMethod);
-    FATALIF(env->ExceptionCheck() || !thread, "Thread.currentThread() failed");
-    env->CallVoidMethod(thread, g_setContextClassLoaderMethod, classLoader);
+bool prepareAttachedThread(JNIEnv * env, jobject contextClassLoader) {
     if (env->ExceptionCheck()) {
-        // A security manager may deny it: then the thread keeps the JVM default
-        env->ExceptionClear();
+        return false;
+    }
+    jobject thread = env->CallStaticObjectMethod(g_threadClass, g_currentThreadMethod);
+    if (env->ExceptionCheck() || !thread) {
+        return false;
+    }
+    if (contextClassLoader) {
+        env->CallVoidMethod(thread, g_setContextClassLoaderMethod, contextClassLoader);
+        if (env->ExceptionCheck()) {
+            // A security manager may deny it: then the thread keeps the JVM default
+            env->ExceptionClear();
+        }
     }
     env->DeleteLocalRef(thread);
+    return true;
 }
 
 void JMethod::initMethodID(JNIEnv * env, jclass jclazz) {

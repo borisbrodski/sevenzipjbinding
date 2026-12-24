@@ -15,6 +15,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Random;
 
+import org.junit.Assume;
 import org.junit.Test;
 
 import net.sf.sevenzipjbinding.ArchiveFormat;
@@ -35,6 +36,7 @@ import net.sf.sevenzipjbinding.SevenZipException;
 import net.sf.sevenzipjbinding.impl.OutItemFactory;
 import net.sf.sevenzipjbinding.junit.JUnitNativeTestBase;
 import net.sf.sevenzipjbinding.junit.VoidContext;
+import net.sf.sevenzipjbinding.junit.tools.AndroidTools;
 import net.sf.sevenzipjbinding.util.ByteArrayStream;
 
 /**
@@ -57,6 +59,14 @@ import net.sf.sevenzipjbinding.util.ByteArrayStream;
  * @since 26.06-2.5
  */
 public class OutOfMemoryInCallbackTest extends JUnitNativeTestBase<VoidContext> {
+    /**
+     * Android 5 and 6 (API level 21 to 23) abort the process when a native thread is attached to the VM while the
+     * Java heap is full: <code>art/runtime/thread.cc, Thread::CreatePeer(): No pending exception expected:
+     * java.lang.OutOfMemoryError</code>. Android 7 fails the attachment instead, as the desktop JVMs do. The binding
+     * can't help it: on these versions the tests keep 7-Zip on the calling thread (one compression thread).
+     */
+    private static final boolean ATTACHING_WITH_A_FULL_HEAP_ABORTS_THE_VM = AndroidTools.apiLevel() < 24;
+
     private static final int KB = 1024;
 
     /** 768 KB: several reads and writes per item. */
@@ -194,7 +204,7 @@ public class OutOfMemoryInCallbackTest extends JUnitNativeTestBase<VoidContext> 
         IOutCreateArchive<IOutItemAllFormats> outArchive = trigger.toClose(SevenZip.openOutArchive(format));
         if (format == ArchiveFormat.SEVEN_ZIP) {
             ((IOutFeatureSetLevel) outArchive).setLevel(5);
-            ((IOutFeatureSetMultithreading) outArchive).setThreadCount(2);
+            ((IOutFeatureSetMultithreading) outArchive).setThreadCount(ATTACHING_WITH_A_FULL_HEAP_ABORTS_THE_VM ? 1 : 2);
         }
         outArchive.createArchive(archive, 1, new IOutCreateCallback<IOutItemAllFormats>() {
             public IOutItemAllFormats getItemInformation(int index,
@@ -500,6 +510,8 @@ public class OutOfMemoryInCallbackTest extends JUnitNativeTestBase<VoidContext> 
      */
     @Test
     public void createGetStream7zThrowWorkerThreadNotAttachable() throws Exception {
+        Assume.assumeFalse("Android 5 and 6 abort when a thread is attached with a full heap",
+                ATTACHING_WITH_A_FULL_HEAP_ABORTS_THE_VM);
         for (int i = 0; i < 5; i++) {
             checkCreate(ArchiveFormat.SEVEN_ZIP, Point.CREATE_GET_STREAM, Mode.THROW);
         }

@@ -1,0 +1,134 @@
+name: Android build & test
+
+# Builds the Android AAR (four ABIs, NDK r28) on a Linux runner and runs the JUnit suite from the AAR on x86
+# emulators (KVM), see android/README.md:
+#   - Android 5.0 (API 21, the minimum API level): x86_64, and x86 with the 32-bit runtime of the same image
+#   - Android 16 (API 36) with 16 KB pages: x86_64, and once more shrunk and obfuscated with R8 and the
+#     consumer rules of the AAR
+#   - on both emulators also a minimal application built with Gradle against the AAR (android/test/consumer-app)
+# Real ARM hardware (arm64-v8a, armeabi-v7a) is tested locally on a phone; there is no fast ARM emulator on
+# the x86 runners.
+# Manual-only:  gh workflow run android.yml --ref candidate
+on:
+  workflow_dispatch:
+
+# Least privilege: the jobs only read the repo.
+permissions:
+  contents: read
+
+env:
+  NDK_VERSION: 28.2.13676358
+
+jobs:
+  build:
+    name: Build the AAR (4 ABIs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the NDK
+        run: |
+          set -eux
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+          cat "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties"
+
+      # JDK 8 for javac/jar/javadoc, like every release build. The script checks the page alignment
+      # (16 KB for the 64-bit ABIs) and the library dependencies of the four libraries.
+      - name: Build the four ABIs, the AAR and the release zip
+        run: |
+          set -eux
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+          JAVA_JDK="$JAVA_HOME_8_X64" android/build-aar.sh build
+          unzip -l build/sevenzipjbinding-android-*.aar
+
+      - name: Upload the build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-logs
+          path: build/*.log
+
+      # The paths keep their place below build/: the test jobs download them into build/ again.
+      - name: Upload the AAR, the release zip and the tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            build/sevenzipjbinding-android-*.aar
+            build/sevenzipjbinding-*-Android.zip
+            build/arm64-v8a/jbinding-java/sevenzipjbinding-tests.jar
+          if-no-files-found: error
+
+  test:
+    name: ${{ matrix.name }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Android 5.0 (API 21), x86_64
+            id: api21-x86_64
+            api: 21
+            target: default
+            lane: --abi x86_64
+            application: true
+          - name: Android 5.0 (API 21), x86
+            id: api21-x86
+            api: 21
+            target: default
+            lane: --abi x86
+          - name: Android 16 (API 36), 16 KB pages, x86_64
+            id: api36-16k-x86_64
+            api: 36
+            target: google_apis_ps16k
+            lane: --abi x86_64
+            application: true
+          - name: Android 16 (API 36), 16 KB pages, x86_64, R8
+            id: api36-16k-x86_64-r8
+            api: 36
+            target: google_apis_ps16k
+            lane: --r8 --abi x86_64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the AAR and the tests
+        uses: actions/download-artifact@v4
+        with:
+          name: android
+          path: build
+
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # First (two of the jobs) a minimal application built with Gradle against the AAR and shrunk by R8,
+      # started once per ABI of the emulator. Then the JUnit suite with dalvikvm from /data/local/tmp (no
+      # APK): the script exits with 1 unless every bundle ends with JUnit's "OK".
+      - name: Run the application and the JUnit suite on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          cores: 4
+          ram-size: 3072M
+          disk-size: 4096M
+          disable-animations: false
+          script: |
+            if [ "${{ matrix.application }}" = "true" ]; then android/test/consumer-app/run.sh build emulator-5554; fi
+            android/test/run-android-tests.sh ${{ matrix.lane }} --out test-logs emulator-5554 build
+
+      - name: Upload the test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-logs-${{ matrix.id }}
+          path: |
+            test-logs/*.log
+            test-logs/r8-mapping.txt
+            build/consumer-app/*.log
+          if-no-files-found: warn

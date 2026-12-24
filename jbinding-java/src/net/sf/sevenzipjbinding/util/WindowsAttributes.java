@@ -40,6 +40,9 @@ public final class WindowsAttributes {
     }
 
     /**
+     * Android: {@link OptionalInt} exists from API level 24. On older devices call this method only with core library
+     * desugaring enabled, or test {@link #UNIX_EXTENSION} and take the upper 16 bits.
+     *
      * @param attributes
      *            Windows attributes of an item
      * @return the Unix mode stored in the upper 16 bits, or empty if {@link #UNIX_EXTENSION} isn't set

@@ -23,6 +23,7 @@ import net.sf.sevenzipjbinding.SevenZip;
 import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream;
 import net.sf.sevenzipjbinding.junit.JUnitNativeTestBase;
 import net.sf.sevenzipjbinding.junit.VoidContext;
+import net.sf.sevenzipjbinding.junit.tools.AndroidTools;
 import net.sf.sevenzipjbinding.util.ByteArrayStream;
 
 /**
@@ -100,6 +101,8 @@ public class PropertyIdsTest extends JUnitNativeTestBase<VoidContext> {
 
     @Test
     public void zipTimeTypeIsConvertedToEnum() throws Exception {
+        // ZipEntry.setLastModifiedTime(): Android API level 26, together with java.nio.file
+        AndroidTools.assumeClass("java.nio.file.attribute.FileTime");
         ByteArrayOutputStream zipBytes = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(zipBytes)) {
             ZipEntry entry = new ZipEntry("a.txt");

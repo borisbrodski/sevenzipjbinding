@@ -1,0 +1,23 @@
+// A minimal Android application that uses 7-Zip-JBinding like any other application: the AAR comes from a
+// Maven repository (run.sh creates a local one from the freshly built AAR), the release build is shrunk
+// and obfuscated with R8. See run.sh.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories {
+        maven {
+            url = uri(providers.gradleProperty('sevenZipJBindingRepo').get())
+            content { includeGroup 'net.sf.sevenzipjbinding' }
+        }
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = 'sevenzipjbinding-android-consumer-app'
+include ':app'

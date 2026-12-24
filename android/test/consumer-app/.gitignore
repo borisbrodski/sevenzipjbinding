@@ -1,5 +1,5 @@
 .gradle/
-app/build
-.idea/
-
+build/
+app/build/
 local.properties
+repo/

@@ -4,7 +4,7 @@
     <groupId>net.sf.sevenzipjbinding</groupId>
     <artifactId>sevenzipjbinding{{dist-artifactId-postfix}}</artifactId>
     <version>{{dist-version}}</version>
-    <packaging>jar</packaging>
+    <packaging>{{dist-packaging}}</packaging>
 
     <name>7-Zip-JBinding{{dist-name-postfix}}</name>
     <description>

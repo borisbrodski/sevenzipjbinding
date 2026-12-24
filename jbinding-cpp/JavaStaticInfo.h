@@ -690,11 +690,16 @@ jclass findClass(JNIEnv * env, const char * name);
 jobject newContextClassLoaderGlobalRef(JNIEnv * env);
 
 /**
- * Set the context class loader of the current thread. The JVM attaches the threads 7-Zip created without a context
- * class loader (null); the user's callbacks and streams running there get the loader of the thread that called the
- * binding, so that their code resolves classes the same way as on the calling thread.
+ * Prepare a thread 7-Zip created, right after it was attached to the VM: set its context class loader, if one is
+ * given. The JVM attaches such threads without a context class loader (null); the user's callbacks and streams
+ * running there get the loader of the thread that called the binding, so that their code resolves classes the same
+ * way as on the calling thread.
+ *
+ * Returns false if the thread can't be used: an exception is pending or it has no java.lang.Thread. Android 5
+ * attaches a thread "successfully" with a full Java heap, but Thread.currentThread() fails then. The caller
+ * detaches the thread and reports that it couldn't be attached.
  */
-void setContextClassLoader(JNIEnv * env, jobject classLoader);
+bool prepareAttachedThread(JNIEnv * env, jobject contextClassLoader);
 
 inline void expectExceptionCheck(JNIEnv * env) {
 #ifdef JNI_TOOLS_DEBUG_CALL_AND_EXCEPTION_CLEAR_BEHAVIOR

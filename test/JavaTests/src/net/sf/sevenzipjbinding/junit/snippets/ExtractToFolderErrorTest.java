@@ -13,7 +13,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
 
@@ -35,6 +34,7 @@ import net.sf.sevenzipjbinding.junit.TestConfiguration;
 import net.sf.sevenzipjbinding.junit.snippets.ExtractToFolder.Extractor;
 import net.sf.sevenzipjbinding.junit.snippets.ExtractToFolder.ItemError;
 import net.sf.sevenzipjbinding.junit.snippets.ExtractToFolder.Report;
+import net.sf.sevenzipjbinding.junit.tools.FileTools;
 
 /**
  * Safety and error-handling tests for {@link ExtractToFolder}. They assert invariants that must hold
@@ -84,7 +84,7 @@ public class ExtractToFolderErrorTest extends SnippetTest {
     }
 
     private static String read(File file) throws IOException {
-        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        return new String(FileTools.readAllBytes(file), StandardCharsets.UTF_8);
     }
 
     private static void deleteRecursively(File file) {

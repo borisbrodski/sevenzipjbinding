@@ -19,6 +19,7 @@ import net.sf.sevenzipjbinding.junit.bug.WrongCRCGetterInSimpleInterface;
 import net.sf.sevenzipjbinding.junit.common.ArchiveFormatTest;
 import net.sf.sevenzipjbinding.junit.common.DeclareThrowsSevenZipExceptionTest;
 import net.sf.sevenzipjbinding.junit.common.JUnitInitializationTest;
+import net.sf.sevenzipjbinding.junit.common.NativeErrorMessageTest;
 import net.sf.sevenzipjbinding.junit.common.TestBaseTest;
 import net.sf.sevenzipjbinding.junit.compression.CompressExceptionGetConnectedArchiveTest;
 import net.sf.sevenzipjbinding.junit.compression.CompressExceptionGetItemInformationTest;
@@ -272,6 +273,7 @@ public class AllTestSuite extends TestSuite {
             ExceptionHandlingTest.class, //
             HeadCacheOnAutodetectionTest.class, //
             JUnitInitializationTest.class, //
+            NativeErrorMessageTest.class, //
             TestBaseTest.class, //
             VersionTest.class, //
     };

@@ -63,9 +63,9 @@ public enum ItemType {
         if ((windowsAttributes & WindowsAttributes.FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
             return REPARSE_POINT;
         }
-        OptionalInt mode = unixMode(inArchive, index);
-        if (mode.isPresent()) {
-            ItemType type = fromUnixMode(mode.getAsInt());
+        Integer mode = unixModeOrNull(inArchive, index);
+        if (mode != null) {
+            ItemType type = fromUnixMode(mode.intValue());
             if (type != UNKNOWN) {
                 return type;
             }
@@ -84,6 +84,9 @@ public enum ItemType {
      * The Unix mode of the item (type and permission bits, see {@link UnixMode}): {@link PropID#POSIX_ATTRIB} if the
      * format stores it (tar, cpio, ...), else the upper 16 bits of {@link PropID#ATTRIBUTES} if its
      * {@link WindowsAttributes#UNIX_EXTENSION} bit is set (zip and 7z archives written on Unix).
+     * <p>
+     * Android: {@link OptionalInt} exists from API level 24. On older devices call this method only with core library
+     * desugaring enabled; {@link #of(IInArchive, int)} works without it.
      *
      * @param inArchive
      *            open archive
@@ -94,15 +97,27 @@ public enum ItemType {
      *             7-Zip or 7-Zip-JBinding error occurs
      */
     public static OptionalInt unixMode(IInArchive inArchive, int index) throws SevenZipException {
+        Integer mode = unixModeOrNull(inArchive, index);
+        return mode == null ? OptionalInt.empty() : OptionalInt.of(mode.intValue());
+    }
+
+    /**
+     * {@link #unixMode(IInArchive, int)} without {@link OptionalInt}, which Android has from API level 24 only:
+     * {@link #of(IInArchive, int)} has to work from API level 21.
+     */
+    private static Integer unixModeOrNull(IInArchive inArchive, int index) throws SevenZipException {
         Object posixAttributes = inArchive.getProperty(index, PropID.POSIX_ATTRIB);
         if (posixAttributes instanceof Integer) {
-            return OptionalInt.of(((Integer) posixAttributes).intValue());
+            return (Integer) posixAttributes;
         }
         Object attributes = inArchive.getProperty(index, PropID.ATTRIBUTES);
         if (attributes instanceof Integer) {
-            return WindowsAttributes.unixMode(((Integer) attributes).intValue());
+            int windowsAttributes = ((Integer) attributes).intValue();
+            if ((windowsAttributes & WindowsAttributes.UNIX_EXTENSION) != 0) {
+                return Integer.valueOf(windowsAttributes >>> 16);
+            }
         }
-        return OptionalInt.empty();
+        return null;
     }
 
     /**

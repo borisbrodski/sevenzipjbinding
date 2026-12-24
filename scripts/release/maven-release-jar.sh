@@ -7,6 +7,7 @@ WORKING_DIR=__deploy_maven
 
 if [[ "$1" == "" || "$2" == "" ]] ; then
   echo "Usage: $0 <distribution-zip> <repo-to-deploy> [<platform-artifact-id-postfix>]"
+  echo "       The postfix -android deploys the AAR of the Android zip (with sources and JavaDoc)."
   exit 1
 fi
 
@@ -22,6 +23,17 @@ else
 fi
 ARTIFACT_FILE_NAME="sevenzipjbinding$NAME_POSTFIX"
 TARGET_REPO="$2"
+
+# Android: one AAR (classes + the libraries of all ABIs), lib/sevenzipjbinding-android-<version>.aar in the
+# zip. It is the whole library for an Android application, so it carries sources and JavaDoc like the
+# base artifact.
+PACKAGING=jar
+WITH_SOURCES="$([[ "$3" == "" ]] && echo yes)"
+if [[ "$3" == "-android" ]] ; then
+  PACKAGING=aar
+  WITH_SOURCES=yes
+  ARTIFACT_FILE_NAME="sevenzipjbinding-android"
+fi
 
 # oss.sonatype.org (OSSRH) was shut down 2025-06-30. Publishing goes through the Central Portal
 # (central.sonatype.com); these URLs are its OSSRH-staging-API compatibility service, which keeps
@@ -49,10 +61,15 @@ mkdir "$WORKING_DIR"
     | sed -e "s/{{dist-version}}/$VERSION/" \
     | sed -e "s/{{dist-artifactId-postfix}}/$ARTIFACT_ID_POSTFIX/" \
     | sed -e "s/{{dist-name-postfix}}/$NAME_POSTFIX/" \
+    | sed -e "s/{{dist-packaging}}/$PACKAGING/" \
     > $ARTIFACT_FILE_NAME.pom
   unzip "$DIST_ZIP"
-  cp sevenzip*/lib/$ARTIFACT_FILE_NAME.jar .
-  if [[ "$3" == "" ]] ; then
+  if [[ "$PACKAGING" == "aar" ]] ; then
+    cp sevenzip*/lib/$ARTIFACT_FILE_NAME-*.aar $ARTIFACT_FILE_NAME.aar
+  else
+    cp sevenzip*/lib/$ARTIFACT_FILE_NAME.jar .
+  fi
+  if [[ "$WITH_SOURCES" == "yes" ]] ; then
     cp sevenzip*/java-src.zip $ARTIFACT_FILE_NAME-sources.jar
     cp sevenzip*/javadoc.zip $ARTIFACT_FILE_NAME-javadoc.jar
   fi
@@ -61,9 +78,9 @@ mkdir "$WORKING_DIR"
     -Durl=$URL \
     -DrepositoryId=$TARGET_REPO \
     -DpomFile=$ARTIFACT_FILE_NAME.pom \
-    -Dfile=$ARTIFACT_FILE_NAME.jar
+    -Dfile=$ARTIFACT_FILE_NAME.$PACKAGING
 
-  if [[ "$3" == "" ]] ; then
+  if [[ "$WITH_SOURCES" == "yes" ]] ; then
     mvn gpg:sign-and-deploy-file \
       -Durl=$URL \
       -DrepositoryId=$TARGET_REPO \

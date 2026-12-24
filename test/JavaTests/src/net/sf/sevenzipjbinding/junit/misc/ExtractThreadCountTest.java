@@ -6,8 +6,6 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
-import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -37,6 +35,7 @@ import net.sf.sevenzipjbinding.SevenZipException;
 import net.sf.sevenzipjbinding.impl.OutItemFactory;
 import net.sf.sevenzipjbinding.junit.JUnitNativeTestBase;
 import net.sf.sevenzipjbinding.junit.VoidContext;
+import net.sf.sevenzipjbinding.junit.tools.FileTools;
 import net.sf.sevenzipjbinding.util.ByteArrayStream;
 
 /**
@@ -222,7 +221,7 @@ public class ExtractThreadCountTest extends JUnitNativeTestBase<VoidContext> {
      * {@link ClassLoaderIsolationTest}'s BCJ + LZMA2 archive: one item of 256 KB, a 7z folder with two coders.
      */
     private static byte[] filtered7z() throws Exception {
-        return Files.readAllBytes(Paths.get("testdata/misc/classloader/bcj-lzma2.7z"));
+        return FileTools.readAllBytes("testdata/misc/classloader/bcj-lzma2.7z");
     }
 
     private static final byte[] FILTERED_DATA = data(256 * 1024, 256 * 1024);
@@ -303,8 +302,8 @@ public class ExtractThreadCountTest extends JUnitNativeTestBase<VoidContext> {
      */
     @Test
     public void formatWithoutThreadCount() throws Exception {
-        byte[] arj = Files.readAllBytes(Paths.get("testdata/simple/arj/simple5.dat.2.arj"));
-        byte[] expected = Files.readAllBytes(Paths.get("testdata/simple/simple5.dat"));
+        byte[] arj = FileTools.readAllBytes("testdata/simple/arj/simple5.dat.2.arj");
+        byte[] expected = FileTools.readAllBytes("testdata/simple/simple5.dat");
         assertOnlyCallingThread(extractThreads(arj, Integer.valueOf(1), expected));
     }
 

@@ -17,6 +17,7 @@ import net.sf.sevenzipjbinding.SevenZip;
 import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream;
 import net.sf.sevenzipjbinding.junit.JUnitNativeTestBase;
 import net.sf.sevenzipjbinding.junit.VoidContext;
+import net.sf.sevenzipjbinding.junit.tools.AndroidTools;
 import net.sf.sevenzipjbinding.util.ItemType;
 import net.sf.sevenzipjbinding.util.UnixMode;
 import net.sf.sevenzipjbinding.util.WindowsAttributes;
@@ -34,6 +35,11 @@ import net.sf.sevenzipjbinding.util.WindowsAttributes;
  */
 public class ItemTypeTest extends JUnitNativeTestBase<VoidContext> {
     private static final String TEST_DATA_PATH = "testdata/misc/item-types/";
+    /**
+     * Android has {@link OptionalInt} from API level 24. On older devices only {@link ItemType#of(IInArchive, int)}
+     * is checked, which has to work there.
+     */
+    private static final boolean HAS_OPTIONAL_INT = AndroidTools.hasClass("java.util.OptionalInt");
 
     @Test
     public void tar() throws Exception {
@@ -47,11 +53,9 @@ public class ItemTypeTest extends JUnitNativeTestBase<VoidContext> {
         assertEquals(ItemType.FIFO, types.get("fifo"));
         assertEquals(6, types.size());
 
-        assertEquals(OptionalInt.of(UnixMode.S_IFDIR | 0775), ItemType.unixMode(inArchive, index(inArchive, "dir")));
-        assertEquals(OptionalInt.of(UnixMode.S_IFLNK | 0777),
-                ItemType.unixMode(inArchive, index(inArchive, "symlink.txt")));
-        assertEquals(OptionalInt.of(UnixMode.S_IFREG | 0664),
-                ItemType.unixMode(inArchive, index(inArchive, "hardlink.txt")));
+        assertUnixMode(UnixMode.S_IFDIR | 0775, inArchive, "dir");
+        assertUnixMode(UnixMode.S_IFLNK | 0777, inArchive, "symlink.txt");
+        assertUnixMode(UnixMode.S_IFREG | 0664, inArchive, "hardlink.txt");
     }
 
     @Test
@@ -63,8 +67,7 @@ public class ItemTypeTest extends JUnitNativeTestBase<VoidContext> {
         assertEquals(ItemType.REGULAR_FILE, types.get("regular.txt"));
         assertEquals(ItemType.SYMBOLIC_LINK, types.get("symlink.txt")); // no SYM_LINK property, S_IFLNK in the mode
         assertEquals(4, types.size());
-        assertEquals(OptionalInt.of(UnixMode.S_IFREG | 0664),
-                ItemType.unixMode(inArchive, index(inArchive, "dir/file.txt")));
+        assertUnixMode(UnixMode.S_IFREG | 0664, inArchive, "dir/file.txt");
     }
 
     @Test
@@ -75,7 +78,7 @@ public class ItemTypeTest extends JUnitNativeTestBase<VoidContext> {
         assertEquals(ItemType.REGULAR_FILE, types.get("file.txt"));
         assertEquals(ItemType.REGULAR_FILE, types.get("readonly.txt"));
         assertEquals(3, types.size());
-        assertFalse(ItemType.unixMode(inArchive, index(inArchive, "file.txt")).isPresent());
+        assertNoUnixMode(inArchive, index(inArchive, "file.txt"));
         assertEquals(WindowsAttributes.FILE_ATTRIBUTE_DIRECTORY | WindowsAttributes.FILE_ATTRIBUTE_REPARSE_POINT,
                 inArchive.getProperty(index(inArchive, "junction"), PropID.ATTRIBUTES));
     }
@@ -89,14 +92,14 @@ public class ItemTypeTest extends JUnitNativeTestBase<VoidContext> {
         assertEquals(ItemType.REGULAR_FILE, types.get("regular.txt"));
         assertEquals(ItemType.REGULAR_FILE, types.get("symlink.txt")); // stored as a file with the target as content
         assertEquals(4, types.size());
-        assertEquals(OptionalInt.of(UnixMode.S_IFDIR | 0775), ItemType.unixMode(inArchive, index(inArchive, "dir")));
+        assertUnixMode(UnixMode.S_IFDIR | 0775, inArchive, "dir");
     }
 
     @Test
     public void gzipWithoutAttributes() throws Exception {
         IInArchive inArchive = open("regular.txt.gz", ArchiveFormat.GZIP);
         assertEquals(ItemType.REGULAR_FILE, ItemType.of(inArchive, 0));
-        assertFalse(ItemType.unixMode(inArchive, 0).isPresent());
+        assertNoUnixMode(inArchive, 0);
     }
 
     @Test
@@ -116,6 +119,7 @@ public class ItemTypeTest extends JUnitNativeTestBase<VoidContext> {
 
     @Test
     public void unixModeInWindowsAttributes() {
+        AndroidTools.assumeClass("java.util.OptionalInt");
         assertEquals(OptionalInt.of(0100664), WindowsAttributes.unixMode(0x81b48000));
         assertEquals(OptionalInt.of(040775), WindowsAttributes.unixMode(0x41fd8010));
         assertFalse(WindowsAttributes.unixMode(WindowsAttributes.FILE_ATTRIBUTE_ARCHIVE).isPresent());
@@ -137,6 +141,21 @@ public class ItemTypeTest extends JUnitNativeTestBase<VoidContext> {
             types.put(path(inArchive, i), ItemType.of(inArchive, i));
         }
         return types;
+    }
+
+    /** Checks {@link ItemType#unixMode(IInArchive, int)}; skipped where {@link OptionalInt} doesn't exist. */
+    private static void assertUnixMode(int expected, IInArchive inArchive, String path) throws Exception {
+        if (!HAS_OPTIONAL_INT) {
+            return;
+        }
+        assertEquals(OptionalInt.of(expected), ItemType.unixMode(inArchive, index(inArchive, path)));
+    }
+
+    private static void assertNoUnixMode(IInArchive inArchive, int index) throws Exception {
+        if (!HAS_OPTIONAL_INT) {
+            return;
+        }
+        assertFalse(ItemType.unixMode(inArchive, index).isPresent());
     }
 
     private static int index(IInArchive inArchive, String path) throws Exception {

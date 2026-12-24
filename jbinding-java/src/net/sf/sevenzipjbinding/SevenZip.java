@@ -81,6 +81,15 @@ import net.sf.sevenzipjbinding.impl.VolumedArchiveInStream;
  * <li>User calls {@link #initLoadedLibraries()} method to initialize manually loaded native library</li>
  * </ul>
  * </li>
+ * <li>Android (artifact <code>sevenzipjbinding-android</code>, an AAR)
+ * <ul>
+ * <li>An Android application carries the native library <code>lib7-Zip-JBinding.so</code> for the ABIs of its devices
+ * in its APK; there is no platform jar. The automatic initialization and the
+ * <code>initSevenZipFromPlatformJAR(...)</code> methods load it with {@link System#loadLibrary(String)}
+ * (<code>"7-Zip-JBinding"</code>) and ignore the parameters <code>platform</code> and <code>tmpDirectory</code>:
+ * nothing is copied to a temporary directory. {@link #getUsedPlatform()} returns <code>"Android"</code>.</li>
+ * </ul>
+ * </li>
  * </ul>
  *
  * <br>
@@ -204,6 +213,9 @@ public class SevenZip {
     private static final String SEVENZIPJBINDING_VERSION = "26.06-2.4";
 
     private static final String SYSTEM_PROPERTY_TMP = "java.io.tmpdir";
+    /** Android: the application carries <code>lib7-Zip-JBinding.so</code>, loaded with System.loadLibrary(). */
+    private static final String ANDROID_LIBRARY_NAME = "7-Zip-JBinding";
+    private static final String ANDROID_PLATFORM = "Android";
     private static final String SYSTEM_PROPERTY_SEVEN_ZIP_NO_DO_PRIVILEGED_INITIALIZATION = "sevenzip.no_doprivileged_initialization";
     private static final String PROPERTY_SEVENZIPJBINDING_LIB_NAME = "lib.%s.name";
     private static final String PROPERTY_SEVENZIPJBINDING_LIB_HASH = "lib.%s.hash";
@@ -456,6 +468,11 @@ public class SevenZip {
                 // Native library was already initialized successfully. No need for further initialization.
                 return;
             }
+            if (isAndroid()) {
+                loadAndroidLibrary();
+                nativeInitialization();
+                return;
+            }
 
             determineAndSetUsedPlatform(platform);
             Properties properties = loadSevenZipJBindingLibProperties();
@@ -473,6 +490,29 @@ public class SevenZip {
             lastInitializationException = sevenZipNativeInitializationException;
             throw sevenZipNativeInitializationException;
         }
+    }
+
+    /** Dalvik and ART both report the <code>java.vm.name</code> "Dalvik". */
+    private static boolean isAndroid() {
+        return "Dalvik".equals(System.getProperty("java.vm.name"));
+    }
+
+    /**
+     * An Android application has the native library for the ABI of the device in its APK (from
+     * <code>sevenzipjbinding-android.aar</code>): there is no platform jar and nothing to extract.
+     */
+    private static void loadAndroidLibrary() throws SevenZipNativeInitializationException {
+        try {
+            System.loadLibrary(ANDROID_LIBRARY_NAME);
+        } catch (Throwable t) {
+            throw new SevenZipNativeInitializationException(
+                    "7-Zip-JBinding initialization failed: Error loading native library '" + ANDROID_LIBRARY_NAME
+                            + "' with System.loadLibrary(). On Android the application has to contain 'lib"
+                            + ANDROID_LIBRARY_NAME + ".so' for the ABI of the device (it comes with "
+                            + "sevenzipjbinding-android.aar).",
+                    t);
+        }
+        usedPlatform = ANDROID_PLATFORM;
     }
 
     private static void determineAndSetUsedPlatform(String platform) throws SevenZipNativeInitializationException {

@@ -13,7 +13,6 @@
 #include "UserTrace.h"
 
 #include "Common/StringToInt.h"
-#include "Common/UTFConvert.h"
 
 // void updateItemsNative(int archiveFormatIndex, IOutStream outStream, int numberOfItems,
 //                        IArchiveUpdateCallback archiveUpdateCallback)
@@ -88,14 +87,14 @@ JBINDING_JNIEXPORT void JNICALL Java_net_sf_sevenzipjbinding_impl_OutArchiveImpl
 	HRESULT hresult  = outArchive->UpdateItems(cppToJavaOutStream, numberOfItems,
 			cppToJavaArchiveUpdateCallback);
 	if (hresult == E_NOTIMPL && !isSeekableOutStream) {
-		jniEnvInstance.reportError(hresult, "Error creating '%S' archive with %i items: this archive format "
+		jniEnvInstance.reportError(hresult, "Error creating '%s' archive with %i items: this archive format "
 				"needs a seekable output stream. Pass an IOutStream (for example RandomAccessFileOutStream or "
 				"ByteArrayStream) instead of a plain ISequentialOutStream",
-				(const wchar_t*) codecTools.codecs.Formats[archiveFormatIndex].Name,
+				toUtf8(codecTools.codecs.Formats[archiveFormatIndex].Name).Ptr(),
 				(int) numberOfItems);
 	} else if (hresult) {
-		jniEnvInstance.reportError(hresult, "Error creating '%S' archive with %i items",
-				(const wchar_t*) codecTools.codecs.Formats[archiveFormatIndex].Name,
+		jniEnvInstance.reportError(hresult, "Error creating '%s' archive with %i items",
+				toUtf8(codecTools.codecs.Formats[archiveFormatIndex].Name).Ptr(),
 				(int) numberOfItems);
 	}
 
@@ -265,16 +264,13 @@ JNIEXPORT void JNICALL Java_net_sf_sevenzipjbinding_impl_OutArchiveImpl_nativeSe
                 appendProperty(rejected, names[i], valueStrings[i]);
             }
         }
-        AString descriptionUtf8;
-        ConvertUnicodeToUTF8(description, descriptionUtf8);
+        AString descriptionUtf8 = toUtf8(description);
         TRACE("Error setting archive properties (" << descriptionUtf8.Ptr() << "). Result: 0x" << std::hex << result)
         if (rejected.IsEmpty()) {
             jniNativeCallContext.reportError(result, "Error setting archive properties: %s", descriptionUtf8.Ptr());
         } else {
-            AString rejectedUtf8;
-            ConvertUnicodeToUTF8(rejected, rejectedUtf8);
             jniNativeCallContext.reportError(result, "Error setting archive properties: %s. Rejected: %s",
-                    descriptionUtf8.Ptr(), rejectedUtf8.Ptr());
+                    descriptionUtf8.Ptr(), toUtf8(rejected).Ptr());
         }
         return;
     }

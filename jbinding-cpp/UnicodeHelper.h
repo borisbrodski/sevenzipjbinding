@@ -5,6 +5,20 @@
 
 #include <cstdlib>
 
+#include "Common/UTFConvert.h"
+
+/**
+ * UTF-8 copy of a wide string for printf-like messages: "%s" with <code>toUtf8(string).Ptr()</code>.
+ * Never format a wide string with "%S" or "%ls": Android's C library can't do it before Android 7 (API
+ * level 24; it prints the 'S' and takes the following arguments from the wrong place), and the other C
+ * libraries convert with the current locale and give up on a character the locale doesn't have.
+ */
+inline AString toUtf8(const wchar_t * string) {
+    AString utf8;
+    ConvertUnicodeToUTF8(UString(string), utf8);
+    return utf8;
+}
+
 #define BUFFER_ON_STACK_SIZE 1024
 
 template <typename T>

@@ -159,7 +159,8 @@ public class CallbacksReleasedTest extends JUnitNativeTestBase<VoidContext> {
 
     private static void assertAllCollected(List<WeakReference<Object>> references) throws InterruptedException {
         for (int attempt = 0; attempt < GC_ATTEMPTS; attempt++) {
-            System.gc();
+            // Not System.gc(): on Android it only notes the request and collects after the next finalization.
+            Runtime.getRuntime().gc();
             boolean allCollected = true;
             for (WeakReference<Object> reference : references) {
                 allCollected &= reference.get() == null;
@@ -195,6 +196,16 @@ public class CallbacksReleasedTest extends JUnitNativeTestBase<VoidContext> {
     @Test
     public void extractSlowStreamIsReleased() throws Exception {
         List<WeakReference<Object>> references = new ArrayList<WeakReference<Object>>();
+        extractSlow(references);
+        assertAllCollected(references);
+    }
+
+    /**
+     * The operation runs in a method of its own: its stack frame has to be gone before the check. Android's
+     * interpreter keeps an object that was passed as an argument reachable until the calling method overwrites the
+     * register or returns.
+     */
+    private static void extractSlow(List<WeakReference<Object>> references) throws Exception {
         IInArchive inArchive = SevenZip.openInArchive(null, new ByteArrayStream(createArchive(null), false));
         try {
             assertEquals(ExtractOperationResult.OK,
@@ -202,12 +213,17 @@ public class CallbacksReleasedTest extends JUnitNativeTestBase<VoidContext> {
         } finally {
             inArchive.close();
         }
-        assertAllCollected(references);
     }
 
     @Test
     public void openCallbackIsReleased() throws Exception {
         List<WeakReference<Object>> references = new ArrayList<WeakReference<Object>>();
+        open(references);
+        assertAllCollected(references);
+    }
+
+    /** In a method of its own, see {@link #extractSlow(List)}. */
+    private static void open(List<WeakReference<Object>> references) throws Exception {
         IInArchive inArchive = SevenZip.openInArchive(null, new ByteArrayStream(createArchive(null), false),
                 new ExtractCallback(references));
         try {
@@ -215,7 +231,6 @@ public class CallbacksReleasedTest extends JUnitNativeTestBase<VoidContext> {
         } finally {
             inArchive.close();
         }
-        assertAllCollected(references);
     }
 
     @Test
@@ -229,6 +244,12 @@ public class CallbacksReleasedTest extends JUnitNativeTestBase<VoidContext> {
     @Test
     public void updateCallbackIsReleased() throws Exception {
         List<WeakReference<Object>> references = new ArrayList<WeakReference<Object>>();
+        update(references);
+        assertAllCollected(references);
+    }
+
+    /** In a method of its own, see {@link #extractSlow(List)}. */
+    private static void update(List<WeakReference<Object>> references) throws Exception {
         IInArchive inArchive = SevenZip.openInArchive(null, new ByteArrayStream(createArchive(null), false));
         try {
             IOutUpdateArchive<IOutItemAllFormats> outArchive = inArchive.getConnectedOutArchive();
@@ -237,6 +258,5 @@ public class CallbacksReleasedTest extends JUnitNativeTestBase<VoidContext> {
         } finally {
             inArchive.close();
         }
-        assertAllCollected(references);
     }
 }

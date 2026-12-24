@@ -567,8 +567,8 @@ JNIEXPORT void JNICALL Java_net_sf_sevenzipjbinding_impl_InArchiveImpl_nativeCon
 
     HRESULT hresult = archive->QueryInterface(IID_IOutArchive, (void**)&outArchive);
     if (hresult) {
-        jniEnvInstance.reportError(hresult, "Error connecting OutArchive to the InArchive for archive format %S",
-                (const wchar_t*) codecTools.codecs.Formats[archiveFormatIndex].Name);
+        jniEnvInstance.reportError(hresult, "Error connecting OutArchive to the InArchive for archive format %s",
+                toUtf8(codecTools.codecs.Formats[archiveFormatIndex].Name).Ptr());
         return;
     }
 

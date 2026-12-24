@@ -41,6 +41,7 @@ and abort at any time.
 - **One jar, every platform** — Windows (x86, x64 **and** ARM64), Linux (glibc **and** musl/Alpine,
   x86 **and** ARM v5–v8), macOS (Intel + Apple Silicon) **and** FreeBSD (amd64). The `-all-platforms`
   jar **auto‑detects** the OS, architecture, ARM level, and glibc‑vs‑musl at runtime.
+- **Android** — the same engine and API as an AAR for arm64‑v8a, armeabi‑v7a, x86_64 and x86 (API 21+).
 - **Runs inside your platform** — Spring Boot fat jars, servlet containers (Tomcat, Jetty, …), OSGi
   bundles, IDE plug‑ins and other hosts with their own class loaders. 7‑Zip's worker threads resolve
   your classes and see your context class loader, so callbacks can use `ServiceLoader`, Spring beans
@@ -74,6 +75,7 @@ Plus archive‑format **auto‑detection**, **password‑protected** archives, a
 | **Linux** (musl / Alpine) | amd64 · ARMv7 · ARM64 |
 | **macOS** | Intel (x86_64, OS X 10.10+) · Apple Silicon (arm64, macOS 11+) · universal (AllMac, both in one dylib) |
 | **FreeBSD** | amd64 |
+| **Android** (5.0+, API 21) | arm64‑v8a · armeabi‑v7a · x86_64 · x86 — one AAR, 16 KB page size ready |
 
 The right native library is selected automatically at runtime.
 
@@ -106,6 +108,13 @@ implementation 'net.sf.sevenzipjbinding:sevenzipjbinding-all-platforms:26.06-2.4
 > depend on a single‑platform variant instead, e.g. `sevenzipjbinding-linux-amd64`,
 > `sevenzipjbinding-windows-amd64`, `sevenzipjbinding-mac-arm64` (or `-all-mac` for any Mac), … (see all on
 > [Maven Central](https://central.sonatype.com/namespace/net.sf.sevenzipjbinding)).
+
+**Android** — one AAR with the classes, the native libraries for all four ABIs and the R8 rules. Don't add
+the desktop artifacts next to it. No initialization call is needed; details in
+[`android/README.md`](android/README.md).
+```groovy
+implementation 'net.sf.sevenzipjbinding:sevenzipjbinding-android:<version>'   // since 26.06-2.5
+```
 
 **Without a build tool** — download the ZIPs (jars + native libs) from
 [SourceForge](https://sourceforge.net/projects/sevenzipjbind/files/7-Zip-JBinding/) or the
@@ -146,7 +155,7 @@ and in‑memory round‑trips are on the site:
 
 ## ✅ Requirements
 
-- **Java 8 or newer** at runtime.
+- **Java 8 or newer** at runtime, or **Android 5.0 (API level 21) or newer**.
 - **macOS:** OS X 10.10 Yosemite or newer on Intel, macOS 11 or newer on Apple Silicon.
 - No external tools — the native 7‑Zip engine is bundled in the platform jar.
 

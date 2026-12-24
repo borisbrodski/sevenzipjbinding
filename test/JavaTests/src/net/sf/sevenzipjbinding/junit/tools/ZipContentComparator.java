@@ -163,6 +163,8 @@ public class ZipContentComparator {
                     }
                     if (operationResult != ExtractOperationResult.OK) {
                         error("Extract: operation result wasn't ok: " + operationResult);
+                    } else {
+                        archiveExtractCallback.assertAllDataWritten();
                     }
                 }
             } else {
@@ -393,25 +395,22 @@ public class ZipContentComparator {
 
         public int write(byte[] data) {
             try {
-                if (inputStream.available() < data.length) {
-                    dataError("More data as expected for file '" + filename + "'");
-                    throw new RuntimeException("More data as expected for file '" + filename + "'");
-                } else {
-                    byte[] expectedData = new byte[data.length];
-                    int readBytes = 0;
-                    do {
-                        if (inputStream.available() == 0) {
-                            dataError("More data as expected for file '" + filename + "'");
-                            throw new RuntimeException("More data as expected for file '" + filename + "'");
-                        }
-
-                        readBytes += inputStream.read(expectedData, readBytes, data.length - readBytes);
-                    } while (readBytes < data.length);
-
-                    if (!Arrays.equals(expectedData, data)) {
-                        dataError("Extracted data mismatched for file '" + filename + "'");
-                        throw new RuntimeException("Extracted data mismatched for file '" + filename + "'");
+                // Not available(): the InputStream of a stored zip entry answers 1 on Android 5 and 6, whatever
+                // is left.
+                byte[] expectedData = new byte[data.length];
+                int readBytes = 0;
+                while (readBytes < data.length) {
+                    int read = inputStream.read(expectedData, readBytes, data.length - readBytes);
+                    if (read == -1) {
+                        dataError("More data as expected for file '" + filename + "'");
+                        throw new RuntimeException("More data as expected for file '" + filename + "'");
                     }
+                    readBytes += read;
+                }
+
+                if (!Arrays.equals(expectedData, data)) {
+                    dataError("Extracted data mismatched for file '" + filename + "'");
+                    throw new RuntimeException("Extracted data mismatched for file '" + filename + "'");
                 }
             } catch (IOException e) {
                 e.printStackTrace();
@@ -419,6 +418,19 @@ public class ZipContentComparator {
                 throw new RuntimeException("Unexpected exception: " + e, e);
             }
             return data.length;
+        }
+
+        /** Called when 7-Zip reports the item as extracted: all the expected data has to be written by now. */
+        void assertAllDataWritten() {
+            try {
+                if (inputStream.read() != -1) {
+                    dataError("Less data as expected for file '" + filename + "'");
+                }
+                inputStream.close();
+            } catch (IOException e) {
+                e.printStackTrace();
+                error("Unexpected exception: " + e);
+            }
         }
 
         private void dataError(String message) {
@@ -451,6 +463,7 @@ public class ZipContentComparator {
     public class TestArchiveExtractCallback implements IArchiveExtractCallback {
         private final String[] itemIdToItemName;
         private Set<Integer> extractedIndices = new HashSet<Integer>();
+        private TestSequentialOutStream currentOutStream;
 
         public TestArchiveExtractCallback(String[] itemIdToItemName) {
             this.itemIdToItemName = itemIdToItemName;
@@ -475,7 +488,8 @@ public class ZipContentComparator {
             try {
                 String filename = itemIdToItemName[index];
                 InputStream inputStream = expectedZipFile.getInputStream(expectedZipFile.getEntry(filename));
-                return new TestSequentialOutStream(filename, inputStream);
+                currentOutStream = new TestSequentialOutStream(filename, inputStream);
+                return currentOutStream;
 
             } catch (IOException e) {
                 e.printStackTrace();
@@ -497,7 +511,10 @@ public class ZipContentComparator {
         public void setOperationResult(ExtractOperationResult extractOperationResult) {
             if (extractOperationResult != ExtractOperationResult.OK) {
                 error("Extraction: operation result wan's ok  but " + extractOperationResult);
+            } else {
+                assertAllDataWritten();
             }
+            currentOutStream = null;
         }
 
         /**
@@ -512,6 +529,14 @@ public class ZipContentComparator {
          */
 
         public void setTotal(long total) {
+        }
+
+        /** The item was extracted without an error: all its expected data has to be written by now. */
+        void assertAllDataWritten() {
+            if (currentOutStream != null) {
+                currentOutStream.assertAllDataWritten();
+                currentOutStream = null;
+            }
         }
 
         int getExtractedIndicesCount() {

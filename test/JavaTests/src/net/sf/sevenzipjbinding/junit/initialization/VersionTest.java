@@ -2,6 +2,7 @@ package net.sf.sevenzipjbinding.junit.initialization;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -15,8 +16,10 @@ import net.sf.sevenzipjbinding.SevenZip;
 import net.sf.sevenzipjbinding.SevenZip.Version;
 import net.sf.sevenzipjbinding.junit.JUnitNativeTestBase;
 import net.sf.sevenzipjbinding.junit.VoidContext;
+import net.sf.sevenzipjbinding.junit.tools.AndroidTools;
 
 public class VersionTest extends JUnitNativeTestBase<VoidContext> {
+    private static final String AAR_VERSION_PROPERTY = "sevenziptest.aar_version";
 
     @Test
     public void testSevenZipJBindingVersionSet() throws Exception {
@@ -31,7 +34,17 @@ public class VersionTest extends JUnitNativeTestBase<VoidContext> {
                 assertTrue(part.matches("\\d+"));
             }
         }
-        assertEquals(getVersionFromJarMANIFEST(), version);
+        assertEquals(AndroidTools.isAndroid() ? getVersionOfAar() : getVersionFromJarMANIFEST(), version);
+    }
+
+    /**
+     * An Android application has no platform jar and no manifest: the Android lane (android/test) passes the version
+     * from the name of the AAR it tests.
+     */
+    private static String getVersionOfAar() {
+        String version = System.getProperty(AAR_VERSION_PROPERTY);
+        assertNotNull("On Android the system property " + AAR_VERSION_PROPERTY + " has to be set", version);
+        return version;
     }
 
     @Test

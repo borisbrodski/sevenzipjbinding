@@ -161,8 +161,8 @@ JBINDING_JNIEXPORT jobject JNICALL Java_net_sf_sevenzipjbinding_SevenZip_nativeO
         index = codecTools.getArchiveFormatIndex(env, archiveFormat);
         if (index == -1) {
             codecTools.getArchiveFormatName(env, archiveFormat, formatNameString);
-            jniNativeCallContext.reportError("Not registered archive format: '%S'",
-                    (const wchar_t*) formatNameString);
+            jniNativeCallContext.reportError("Not registered archive format: '%s'",
+                    toUtf8(formatNameString).Ptr());
             deleteInErrorCase.setErrorCase();
             return NULL;
         }
@@ -182,7 +182,7 @@ JBINDING_JNIEXPORT jobject JNICALL Java_net_sf_sevenzipjbinding_SevenZip_nativeO
         // Use one specified codec
     	codecTools.codecs.CreateInArchive(index, archive);
         if (!archive) {
-            fatal("Can't get InArchive class for codec %S", (const wchar_t *) formatNameString);
+            fatal("Can't get InArchive class for codec %s", toUtf8(formatNameString).Ptr());
         }
 
         TRACE("Opening using codec " << codecTools.codecs.Formats[index].Name);
@@ -194,8 +194,8 @@ JBINDING_JNIEXPORT jobject JNICALL Java_net_sf_sevenzipjbinding_SevenZip_nativeO
 
         if (result != S_OK) {
             TRACE("Result = 0x" << std::hex << result << ", throwing exception...")
-            jniEnvInstance.reportError(result, "Archive file (format: %S) can't be opened",
-                    (const wchar_t *) formatNameString);
+            jniEnvInstance.reportError(result, "Archive file (format: %s) can't be opened",
+                    toUtf8(formatNameString).Ptr());
             deleteInErrorCase.setErrorCase();
             return NULL;
         }
@@ -370,8 +370,8 @@ JNIEXPORT void JNICALL Java_net_sf_sevenzipjbinding_SevenZip_nativeCreateArchive
     CMyComPtr<IOutArchive> outArchive;
     HRESULT hresult = codecTools.codecs.CreateOutArchive(archiveFormatIndex, outArchive);
     if (hresult) {
-        jniEnvInstance.reportError(hresult, "Error creating OutArchive for archive format %S",
-                (const wchar_t*) codecTools.codecs.Formats[archiveFormatIndex].Name);
+        jniEnvInstance.reportError(hresult, "Error creating OutArchive for archive format %s",
+                toUtf8(codecTools.codecs.Formats[archiveFormatIndex].Name).Ptr());
         deleteInErrorCase.setErrorCase();
         return;
     }

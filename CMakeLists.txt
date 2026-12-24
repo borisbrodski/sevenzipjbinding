@@ -79,9 +79,21 @@ ELSE()
     SET(PLATFORM ${JAVA_SYSTEM}-${JAVA_ARCH})
 ENDIF()
 
+# Android (NDK toolchain file): one build per ABI. JAVA_SYSTEM and JAVA_ARCH describe the JVM of the build
+# host, not the device. android/build-aar.sh puts the libraries of the four ABIs into
+# sevenzipjbinding-android-<version>.aar; with ANDROID_AAR set, 'make package' builds the release zip around it.
+SET(ANDROID_AAR "" CACHE FILEPATH "Android: the assembled AAR to put into the release zip")
+IF(ANDROID)
+    SET(PLATFORM "Android-${ANDROID_ABI}")
+ENDIF()
+
 SET(SEVENZIPJBINDING_LIB_JAR ${PROJECT_BINARY_DIR}/sevenzipjbinding-${PLATFORM}.jar)
 SET(SEVENZIPJBINDING_LIB_MANIFEST ${PROJECT_BINARY_DIR}/MANIFEST.MF)
-SET(SEVENZIPJBINDING_FILENAME sevenzipjbinding${SEVENZIPJBINDING_VERSON_POSTFIX}-${PLATFORM})
+IF(ANDROID AND ANDROID_AAR)
+    SET(SEVENZIPJBINDING_FILENAME sevenzipjbinding${SEVENZIPJBINDING_VERSON_POSTFIX}-Android)
+ELSE()
+    SET(SEVENZIPJBINDING_FILENAME sevenzipjbinding${SEVENZIPJBINDING_VERSON_POSTFIX}-${PLATFORM})
+ENDIF()
 SET(SEVENZIPJBINDING_SOURCE_FILENAME sevenzipjbinding${SEVENZIPJBINDING_VERSON_POSTFIX}-src)
 
 SET(JAVA_SOURCE_DIR "${PROJECT_SOURCE_DIR}/jbinding-java/src")
@@ -364,9 +376,15 @@ INSTALL(FILES   AUTHORS
 INSTALL(FILES	CMakeFile-bin-dist.txt
 	DESTINATION .
 	RENAME CMakeLists.txt)
-INSTALL(FILES   ${SEVENZIPJBINDING_JAR} 
-                ${SEVENZIPJBINDING_LIB_JAR}
-        DESTINATION lib)
+IF(ANDROID AND ANDROID_AAR)
+    # The AAR holds the classes and the libraries of all ABIs: no jars.
+    INSTALL(FILES   ${ANDROID_AAR}
+            DESTINATION lib)
+ELSE()
+    INSTALL(FILES   ${SEVENZIPJBINDING_JAR} 
+                    ${SEVENZIPJBINDING_LIB_JAR}
+            DESTINATION lib)
+ENDIF()
 
 INSTALL(FILES   ${PREPACKAGE_TMP}/java-src.zip
                 ${PREPACKAGE_TMP}/cpp-src.zip
