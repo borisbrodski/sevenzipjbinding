@@ -105,6 +105,7 @@ import net.sf.sevenzipjbinding.junit.jbindingtools.JBindingTest;
 import net.sf.sevenzipjbinding.junit.jnitools.JNIToolsTest;
 import net.sf.sevenzipjbinding.junit.jnitools.ParamSpecTest;
 import net.sf.sevenzipjbinding.junit.misc.ArchiveItemInputStreamTest;
+import net.sf.sevenzipjbinding.junit.misc.WriteErrorInMultithreadedExtractionTest;
 import net.sf.sevenzipjbinding.junit.misc.ArchiveWithTwoPasswordsTest;
 import net.sf.sevenzipjbinding.junit.misc.AutodetectFormatOrderTest;
 import net.sf.sevenzipjbinding.junit.misc.ClassLoaderIsolationTest;
@@ -546,6 +547,7 @@ public class AllTestSuite extends TestSuite {
             ReusableBufferOutStreamTest.class, //
             InStreamBufferReuseTest.class, //
             ArchiveItemInputStreamTest.class, //
+            WriteErrorInMultithreadedExtractionTest.class, //
     };
     /** Own bundle: ctest JUnit-low-memory runs it with -Xmx100M. */
     static Class<?>[] lowMemoryTests = { //

@@ -19,6 +19,19 @@ Release - next (in development)
 	  android/test/run-android-tests.sh (dalvikvm; --r8 runs it shrunk and
 	  obfuscated with the consumer rules), see android/README.md.
 
+	* Fixed: the JVM could crash (SIGSEGV in memcpy, called by
+	  Lzma2Dec_DecodeToDic) when a write failed while 7-Zip extracted a
+	  multi-block LZMA2 stream (7z, xz) on several threads: an exception in
+	  ISequentialOutStream.write(), or closing an ArchiveItemInputStream
+	  before its end. A bug of 7-Zip (C/MtDec.c, present in 26.06): a
+	  decoder thread that had just read its block when the failure of
+	  another thread arrived skipped the preparation of its output buffer,
+	  but decoded the block anyway, into a NULL pointer on its first block
+	  and into the buffer of its previous block later. Interrupted threads
+	  no longer decode. A race: about one in ten runs of
+	  ArchiveItemInputStreamTest.closeStopsTheExtraction on Linux, seen
+	  first on FreeBSD. Tests: WriteErrorInMultithreadedExtractionTest.
+
 	* Fixed: on Android 5 and 6 the error messages naming the archive
 	  format were garbled and showed a random number, for example "Error
 	  creating 'S' archive with -1426052480 items". The format name is a

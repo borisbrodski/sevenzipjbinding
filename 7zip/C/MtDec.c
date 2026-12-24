@@ -600,7 +600,12 @@ static WRes MtDec_ThreadFunc2(CMtDecThread *t)
     inCodePos = 0;
     outCodePos = 0;
 
-    if (res == SZ_OK && needCode && codeRes == SZ_OK)
+    // 7-Zip-JBinding: "&& !wasInterrupted" added. A failure of an earlier block (write error, data error) that
+    // arrives after the last check of the read loop above sets wasInterrupted at MtDec_GetError_Spec(): PreCode()
+    // is skipped then, but Code() was still called. It decoded into the output buffer PreCode() didn't set up:
+    // NULL on the first block of the thread (SIGSEGV), otherwise the buffer of the thread's previous block, which
+    // can be smaller than this block. The result of an interrupted block is never written.
+    if (res == SZ_OK && needCode && codeRes == SZ_OK && !wasInterrupted)
     {
       BoolInt isStartBlock = True;
       CMtDecBufLink *link = (CMtDecBufLink *)t->inBuf;
