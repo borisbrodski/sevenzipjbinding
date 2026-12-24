@@ -27,7 +27,7 @@ env:
 jobs:
   build:
     name: Build the AAR (4 ABIs)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -37,13 +37,30 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
           cat "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties"
 
-      # JDK 8 for javac/jar/javadoc, like every release build. The script checks the page alignment
-      # (16 KB for the 64-bit ABIs) and the library dependencies of the four libraries.
+      # JDK 8 for javac/jar/javadoc, like every release build. After the NDK: sdkmanager needs a newer Java.
+      - name: Set up JDK 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '8'
+
+      # Downloaded directly, see macos.yml.
+      - name: Pin CMake 3.x (project predates CMake 4 / CMP0175)
+        run: |
+          set -eux
+          v=3.28.6
+          curl -fsSL -o cmake.tar.gz "https://github.com/Kitware/CMake/releases/download/v$v/cmake-$v-linux-x86_64.tar.gz"
+          mkdir -p "$RUNNER_TEMP/cmake" && tar -xzf cmake.tar.gz -C "$RUNNER_TEMP/cmake" && rm cmake.tar.gz
+          echo "$RUNNER_TEMP/cmake/cmake-$v-linux-x86_64/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/cmake/cmake-$v-linux-x86_64/bin/cmake" --version | head -1
+
+      # The script checks the page alignment (16 KB for the 64-bit ABIs) and the library dependencies of
+      # the four libraries.
       - name: Build the four ABIs, the AAR and the release zip
         run: |
           set -eux
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
-          JAVA_JDK="$JAVA_HOME_8_X64" android/build-aar.sh build
+          JAVA_JDK="$JAVA_HOME" android/build-aar.sh build
           unzip -l build/sevenzipjbinding-android-*.aar
 
       - name: Upload the build logs
@@ -67,7 +84,7 @@ jobs:
   test:
     name: ${{ matrix.name }}
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 330
     strategy:
       fail-fast: false
@@ -103,6 +120,13 @@ jobs:
         with:
           name: android
           path: build
+
+      # For d8/R8 (JUnit lanes) and for Gradle (application)
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
       - name: Enable KVM group perms
         run: |

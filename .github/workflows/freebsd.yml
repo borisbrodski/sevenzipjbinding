@@ -50,8 +50,18 @@ jobs:
             file jbinding-cpp/lib7-Zip-JBinding.so
             # Both test columns record their result instead of aborting the VM step: a failing step skips
             # copyback, which would lose the built zip too (the job is failed below, after the upload).
+            # A crashed JVM leaves its report (and a core dump) in the tests' working directory: print the
+            # report, it is the only place with the native stack.
+            crash_reports() {
+              for f in ../test/JavaTests/hs_err_pid*.log; do
+                [ -f "$f" ] || continue
+                echo "===== JVM crash report ($1): $f"; cat "$f"; rm -f "$f"
+              done
+              rm -f ../test/JavaTests/*.core
+            }
             echo "== ctest =="
             set +e; ctest --output-on-failure; echo $? > ../ctest-rc-perplatform; set -e
+            crash_reports per-platform
             echo "== package =="
             make package
             ls -l sevenzipjbinding-*-FreeBSD-amd64.zip
@@ -62,6 +72,7 @@ jobs:
             grep -q 'sevenzipjbinding-AllPlatforms\.jar' JUnitRunner.cmake
             ! grep -q 'sevenzipjbinding-FreeBSD-amd64\.jar' JUnitRunner.cmake
             set +e; ctest --output-on-failure; echo $? > ../ctest-rc-allplatforms; set -e
+            crash_reports AllPlatforms
 
       - name: Upload FreeBSD-amd64 zip
         if: always()
