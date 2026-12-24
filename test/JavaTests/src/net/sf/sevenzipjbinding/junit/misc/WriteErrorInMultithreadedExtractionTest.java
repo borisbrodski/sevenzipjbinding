@@ -47,14 +47,15 @@ import net.sf.sevenzipjbinding.util.ByteArrayStream;
  * <ul>
  * <li>The calling thread decodes the first block and writes it: the write waits.
  * <li>The second thread reads the second block in four pieces and reports the progress after each. Its last
- * progress call is the last time it looks for a failure before it decodes. That call tells the write to fail and
- * returns 0 to 156 microseconds later.
- * <li>The second thread copies the rest of its last piece for the third thread and decodes. The failure has to
- * arrive during that copy, a matter of microseconds.
+ * progress call is the last time it looks for a failure before it decodes. That call tells the write to fail.
+ * <li>The second thread returns to 7-Zip, copies the rest of its last piece for the third thread and decodes. The
+ * failure has to arrive during that copy, a matter of microseconds: the write fails 0 to 78 microseconds after it
+ * was told to.
  * </ul>
- * The last step can't be steered from Java, so the extraction is repeated: without the fix the JVM ended within
- * the first 350 of the 1000 extractions in 35 of 35 runs (x86_64, mostly once the callbacks were compiled). Found by
- * {@link ArchiveItemInputStreamTest#closeStopsTheExtraction()}, about every tenth run.
+ * The last step can't be steered from Java, so the extraction is repeated. Without the fix the JVM ended in every
+ * run on x86_64 (HotSpot), mostly between the 240th and the 250th extraction, when the callbacks were compiled, and
+ * always before the 450th of the 1000. Found by {@link ArchiveItemInputStreamTest#closeStopsTheExtraction()}, about
+ * every tenth run.
  *
  * @author Boris Brodski
  * @since 26.06-2.5
@@ -64,7 +65,7 @@ public class WriteErrorInMultithreadedExtractionTest extends JUnitNativeTestBase
     private static final int REPEAT = 1000;
     private static final long TIMEOUT = 20; // Seconds
     private static final int SWEEP = 40;
-    private static final long SWEEP_STEP_NANOS = 4000;
+    private static final long SWEEP_STEP_NANOS = 2000;
     private static final String MARKER = "write-error-in-multithreaded-extraction";
 
     /** Pieces a thread of 7-Zip reads for one of the blocks below (the first block takes one more) */
@@ -122,7 +123,7 @@ public class WriteErrorInMultithreadedExtractionTest extends JUnitNativeTestBase
         private final ByteArrayStream extracted = new ByteArrayStream(Integer.MAX_VALUE);
 
         private final CountDownLatch writing = new CountDownLatch(1);
-        private final long failBeforeReturnNanos;
+        private final long failDelayNanos;
         private volatile boolean fail;
         private final AtomicInteger readsOf7ZipThreads = new AtomicInteger();
         private volatile boolean extracting;
@@ -130,10 +131,16 @@ public class WriteErrorInMultithreadedExtractionTest extends JUnitNativeTestBase
         private volatile String problem;
         ExtractOperationResult result;
 
-        Extraction(byte[] archive, boolean failing, long failBeforeReturnNanos) {
+        Extraction(byte[] archive, boolean failing, long failDelayNanos) {
             this.archive = new ByteArrayStream(archive, false);
             this.failing = failing;
-            this.failBeforeReturnNanos = failBeforeReturnNanos;
+            this.failDelayNanos = failDelayNanos;
+        }
+
+        /** The archive is open (opening reads it too), the extraction begins */
+        void extract(IInArchive inArchive) throws SevenZipException {
+            extracting = true;
+            inArchive.extract(new int[] { 0 }, false, this);
         }
 
         private void await(CountDownLatch latch, String what) {
@@ -170,10 +177,6 @@ public class WriteErrorInMultithreadedExtractionTest extends JUnitNativeTestBase
                 // The second block is read
                 held = true;
                 fail = true;
-                long end = System.nanoTime() + failBeforeReturnNanos;
-                while (System.nanoTime() < end) {
-                    // Busy: the write fails now and is on its way to tell the other threads
-                }
             }
         }
 
@@ -190,11 +193,14 @@ public class WriteErrorInMultithreadedExtractionTest extends JUnitNativeTestBase
                     break;
                 }
             }
+            end = System.nanoTime() + failDelayNanos;
+            while (System.nanoTime() < end) {
+                // Busy: the other thread is on its way back from the progress call
+            }
             throw new SevenZipException(MARKER);
         }
 
         public ISequentialOutStream getStream(int index, ExtractAskMode extractAskMode) {
-            extracting = true;
             return extractAskMode == ExtractAskMode.EXTRACT ? this : null;
         }
 
@@ -225,7 +231,7 @@ public class WriteErrorInMultithreadedExtractionTest extends JUnitNativeTestBase
             IInArchive inArchive = SevenZip.openInArchive(null, extraction);
             try {
                 try {
-                    inArchive.extract(new int[] { 0 }, false, extraction);
+                    extraction.extract(inArchive);
                     fail("run " + i + ": no exception");
                 } catch (SevenZipException expected) {
                     String trace = trace(expected);
@@ -248,14 +254,14 @@ public class WriteErrorInMultithreadedExtractionTest extends JUnitNativeTestBase
         try {
             if (Runtime.getRuntime().availableProcessors() >= 2) {
                 try {
-                    inArchive.extract(new int[] { 0 }, false, extraction);
+                    extraction.extract(inArchive);
                     fail("no exception");
                 } catch (SevenZipException expected) {
                     assertTrue(trace(expected), trace(expected).contains(MARKER));
                 }
             }
             extraction = new Extraction(archive, false, 0);
-            inArchive.extract(new int[] { 0 }, false, extraction);
+            extraction.extract(inArchive);
             assertEquals(ExtractOperationResult.OK, extraction.result);
             assertArrayEquals(DATA,
                     Arrays.copyOf(extraction.extracted.getBytes(), (int) extraction.extracted.getSize()));
