@@ -36,10 +36,20 @@ try (RandomAccessFile file = new RandomAccessFile(path, "r");
   emulator ABIs out of a release.
 - **R8 / ProGuard:** the AAR brings its own rules (`proguard.txt`). The native library finds classes, methods
   and fields by name, so nothing of `net.sf.sevenzipjbinding` may be renamed or removed.
-- **API level 21 to 23:** `ItemType.unixMode()` and `WindowsAttributes.unixMode()` return
-  `java.util.OptionalInt`, which Android has from API level 24. Call them on older devices only with
-  [core library desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring).
-  Everything else, `ItemType.of()` included, works from API level 21.
+- **API level 21 to 23 only — modern apps are unaffected.** `ItemType.unixMode()` and
+  `WindowsAttributes.unixMode()` return `java.util.OptionalInt`, which Android has natively from API
+  level 24 (Android 7.0). This matters **only** for an app whose `minSdkVersion` is 21, 22 or 23 **and**
+  that calls one of these two methods — then enable
+  [core library desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring)
+  once in the app's `build.gradle`:
+  ```groovy
+  android { compileOptions { coreLibraryDesugaringEnabled true } }
+  dependencies { coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.3' }
+  ```
+  It is a one-time, build-time setting (not per call): on API 21–23 devices the backported `OptionalInt`
+  is used, on API 24+ the platform's own. **Apps with `minSdkVersion` 24 or higher need nothing at all**,
+  and there is no runtime cost on any newer Android version. Everything else of the API, `ItemType.of()`
+  included, works from API level 21 with no desugaring.
 - **Android 5 and 6 with a full Java heap:** if the heap runs full while 7-Zip works with several threads,
   these Android versions abort the process (the runtime fails to attach 7-Zip's thread, a defect fixed in
   Android 7). From Android 7 on the operation ends with an `OutOfMemoryError`, as on the desktop.
