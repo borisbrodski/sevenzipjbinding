@@ -105,6 +105,7 @@ import net.sf.sevenzipjbinding.junit.jbindingtools.JBindingTest;
 import net.sf.sevenzipjbinding.junit.jnitools.JNIToolsTest;
 import net.sf.sevenzipjbinding.junit.jnitools.ParamSpecTest;
 import net.sf.sevenzipjbinding.junit.misc.ArchiveItemInputStreamTest;
+import net.sf.sevenzipjbinding.junit.misc.NativeFileStreamTest;
 import net.sf.sevenzipjbinding.junit.misc.WriteErrorInMultithreadedExtractionTest;
 import net.sf.sevenzipjbinding.junit.misc.ArchiveWithTwoPasswordsTest;
 import net.sf.sevenzipjbinding.junit.misc.AutodetectFormatOrderTest;
@@ -152,6 +153,7 @@ import net.sf.sevenzipjbinding.junit.multiplefiles.ExtractMultipleFileCabVolumeW
 import net.sf.sevenzipjbinding.junit.multiplefiles.ExtractMultipleFileCpioTest;
 import net.sf.sevenzipjbinding.junit.multiplefiles.ExtractMultipleFileDebTest;
 import net.sf.sevenzipjbinding.junit.multiplefiles.ExtractMultipleFileFatTest;
+import net.sf.sevenzipjbinding.junit.multiplefiles.ExtractMultipleFileHfsTest;
 import net.sf.sevenzipjbinding.junit.multiplefiles.ExtractMultipleFileIsoTest;
 import net.sf.sevenzipjbinding.junit.multiplefiles.ExtractMultipleFileLzhTest;
 import net.sf.sevenzipjbinding.junit.multiplefiles.ExtractMultipleFileNtfsTest;
@@ -257,6 +259,11 @@ import net.sf.sevenzipjbinding.junit.snippets.PrintCountOfItemsTest;
 import net.sf.sevenzipjbinding.junit.snippets.SevenZipJBindingInitCheckTest;
 import net.sf.sevenzipjbinding.junit.snippets.UpdateAddRemoveItemsTest;
 import net.sf.sevenzipjbinding.junit.snippets.UpdateAlterItemsTest;
+import net.sf.sevenzipjbinding.junit.snippets.ExtractViaInputStreamTest;
+import net.sf.sevenzipjbinding.junit.snippets.ExtractReusableBufferTest;
+import net.sf.sevenzipjbinding.junit.snippets.ExtractToFolderNativeTest;
+import net.sf.sevenzipjbinding.junit.snippets.CompressSetPropertySnippetTest;
+import net.sf.sevenzipjbinding.junit.snippets.CompressDirectoryNativeTest;
 import net.sf.sevenzipjbinding.junit.tools.TypeVariableResolverTest;
 
 
@@ -307,6 +314,7 @@ public class AllTestSuite extends TestSuite {
             ExtractMultipleFileCpioTest.class, //
             ExtractMultipleFileDebTest.class, //
             ExtractMultipleFileFatTest.class, //
+            ExtractMultipleFileHfsTest.class, //
             ExtractMultipleFileIsoTest.class, //
             ExtractMultipleFileLzhTest.class, //
             ExtractMultipleFileNtfsTest.class, //
@@ -399,6 +407,9 @@ public class AllTestSuite extends TestSuite {
             ExtractNestedArchiveTest.class, //
             ExtractToFolderErrorTest.class, //
             ExtractToFolderTest.class, //
+            ExtractToFolderNativeTest.class, //
+            ExtractViaInputStreamTest.class, //
+            ExtractReusableBufferTest.class, //
             FirstStepsSimpleSnippets.class, //
             ListItemsTest.class, //
             OpenMultipartArchive7zTest.class, //
@@ -415,6 +426,8 @@ public class AllTestSuite extends TestSuite {
             CompressNonGenericTarTest.class, //
             CompressWithErrorTest.class, //
             CompressWithPasswordTest.class, //
+            CompressSetPropertySnippetTest.class, //
+            CompressDirectoryNativeTest.class, //
             UpdateAddRemoveItemsTest.class, //
             UpdateAlterItemsTest.class, //
     };
@@ -448,6 +461,7 @@ public class AllTestSuite extends TestSuite {
             ReadSingleBytesSeekEnd.class, //
             ReadSingleBytesSeekSet.class, //
             TypeVariableResolverTest.class, //
+            TestTestSuite.class, // guard: fails if any test class is missing from every bundle
     };
     static Class<?>[] compressionTests = { //
             CompressExceptionGetItemInformationTest.class, //
@@ -547,6 +561,7 @@ public class AllTestSuite extends TestSuite {
             ReusableBufferOutStreamTest.class, //
             InStreamBufferReuseTest.class, //
             ArchiveItemInputStreamTest.class, //
+            NativeFileStreamTest.class, //
             WriteErrorInMultithreadedExtractionTest.class, //
     };
     /** Own bundle: ctest JUnit-low-memory runs it with -Xmx100M. */
