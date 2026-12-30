@@ -37,7 +37,10 @@ and abort at any time.
 - **Native performance, in‑process** — the genuine 7‑Zip 26.06 engine via JNI.
 - **Callback‑driven, streaming I/O** — fully in‑memory round‑trips, partial extraction from huge
   archives, extract‑while‑downloading a remote archive, and abortable operations. No temp files
-  unless you want them.
+  unless you want them. Read any item as a `java.io.InputStream` (`ArchiveItemInputStream`).
+- **Native file streams** — point the engine straight at a path with `NativeFileInStream` /
+  `NativeFileOutStream`; extraction and compression that read or write files run entirely in C++,
+  with no JNI call and no `byte[]` per chunk (since `26.06‑2.5`).
 - **One jar, every platform** — Windows (x86, x64 **and** ARM64), Linux (glibc **and** musl/Alpine,
   x86 **and** ARM v5–v8), macOS (Intel + Apple Silicon) **and** FreeBSD (amd64). The `-all-platforms`
   jar **auto‑detects** the OS, architecture, ARM level, and glibc‑vs‑musl at runtime.

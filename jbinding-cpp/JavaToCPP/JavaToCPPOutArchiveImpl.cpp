@@ -7,6 +7,7 @@
 
 #include "CPPToJava/CPPToJavaOutStream.h"
 #include "CPPToJava/CPPToJavaSequentialOutStream.h"
+#include "NativeFileStreamSupport.h"
 #include "CPPToJava/CPPToJavaArchiveUpdateCallback.h"
 
 #include "UnicodeHelper.h"
@@ -67,12 +68,22 @@ JBINDING_JNIEXPORT void JNICALL Java_net_sf_sevenzipjbinding_impl_OutArchiveImpl
 	// IOutStream too, so 7-Zip's first Seek() looked up a seek() method the object doesn't have and aborted
 	// the JVM ("Method not found: seek()"). Without IOutStream 7-Zip writes zip, tar, gzip, bzip2 and xz
 	// sequentially and fails 7z with E_NOTIMPL, which is reported below.
-	bool isSeekableOutStream = jni::IOutStream::_isInstance(env, outStream);
 	CMyComPtr<ISequentialOutStream> cppToJavaOutStream;
-	if (isSeekableOutStream) {
-		cppToJavaOutStream = new CPPToJavaOutStream(jbindingSession, env, outStream);
+	bool isSeekableOutStream;
+	if (openNativeFileOutStreamIfApplicable(jniEnvInstance, outStream, cppToJavaOutStream)) {
+		// A NativeFileOutStream (#109): write the archive to the file natively. A COutFileStream is seekable,
+		// so every format (7z included) works.
+		if (!cppToJavaOutStream) {
+			return; // the file couldn't be created; error already reported
+		}
+		isSeekableOutStream = true;
 	} else {
-		cppToJavaOutStream = new CPPToJavaSequentialOutStream(jbindingSession, env, outStream);
+		isSeekableOutStream = jni::IOutStream::_isInstance(env, outStream);
+		if (isSeekableOutStream) {
+			cppToJavaOutStream = new CPPToJavaOutStream(jbindingSession, env, outStream);
+		} else {
+			cppToJavaOutStream = new CPPToJavaSequentialOutStream(jbindingSession, env, outStream);
+		}
 	}
 
 	CPPToJavaArchiveUpdateCallback * cppToJavaArchiveUpdateCallback = new CPPToJavaArchiveUpdateCallback(

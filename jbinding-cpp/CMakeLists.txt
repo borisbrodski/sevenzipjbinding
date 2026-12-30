@@ -471,6 +471,7 @@ SET(JBINDING_CPP_FILES
     CodecTools.cpp
     JBindingTools.cpp
     CHeadCacheInStream.cpp
+    NativeFileStreamSupport.cpp
     JavaToCPP/JavaToCPPSevenZip.cpp
     JavaToCPP/JavaToCPPInArchiveImpl.cpp
     JavaToCPP/JavaToCPPOutArchiveImpl.cpp

@@ -4,6 +4,7 @@
 #include "CPPToJavaArchiveUpdateCallback.h"
 #include "CPPToJavaSequentialInStream.h"
 #include "CPPToJavaInStream.h"
+#include "../NativeFileStreamSupport.h"
 #include "UnicodeHelper.h"
 #include "CodecTools.h"
 
@@ -348,6 +349,17 @@ STDMETHODIMP CPPToJavaArchiveUpdateCallback::GetStream(UInt32 index, ISequential
     }
 
     if (inStreamImpl) {
+        CMyComPtr<IInStream> nativeFileInStream;
+        if (openNativeFileInStreamIfApplicable(jniEnvInstance, inStreamImpl, nativeFileInStream)) {
+            // A NativeFileInStream (#109): read this item's data from the file natively. Checked before the
+            // IInStream branch below, which it would also match.
+            jniEnvInstance->DeleteLocalRef(inStreamImpl);
+            if (!nativeFileInStream) {
+                return S_FALSE; // the file couldn't be opened; error already reported
+            }
+            *inStream = nativeFileInStream.Detach();
+            return S_OK;
+        }
         // No FindClass() here: GetStream() runs on 7-Zip's encoder threads (#35), use the class cached at init
         if (jni::IInStream::_isInstance(jniEnvInstance, inStreamImpl)) {
             CPPToJavaInStream * newInStream = new CPPToJavaInStream(_jbindingSession, jniEnvInstance, inStreamImpl);

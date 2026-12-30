@@ -9,6 +9,7 @@
 #include "CHeadCacheInStream.h"
 #include "net_sf_sevenzipjbinding_SevenZip.h"
 #include "CPPToJava/CPPToJavaInStream.h"
+#include "NativeFileStreamSupport.h"
 #include "UniversalArchiveOpenCallback.h"
 #include "CodecTools.h"
 
@@ -170,7 +171,16 @@ JBINDING_JNIEXPORT jobject JNICALL Java_net_sf_sevenzipjbinding_SevenZip_nativeO
     }
 
     CMyComPtr<IInArchive> archive;
-    CMyComPtr<IInStream> rawStream = new CPPToJavaInStream(jbindingSession, env, inStream);
+    CMyComPtr<IInStream> rawStream;
+    if (openNativeFileInStreamIfApplicable(jniEnvInstance, inStream, rawStream)) {
+        // A NativeFileInStream (#109): read the file natively instead of wrapping the Java stream
+        if (!rawStream) {
+            deleteInErrorCase.setErrorCase(); // the file couldn't be opened; error already reported
+            return NULL;
+        }
+    } else {
+        rawStream = new CPPToJavaInStream(jbindingSession, env, inStream);
+    }
     CMyComPtr<IInStream> stream;
 
     UniversalArchiveOpencallback * universalArchiveOpencallback = new UniversalArchiveOpencallback(jbindingSession, env, archiveOpenCallbackImpl);

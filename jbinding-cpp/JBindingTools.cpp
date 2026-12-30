@@ -267,6 +267,8 @@ void initializeJavaClasses(JNIEnv * env) {
     jni::IReusableBufferOutStream::_initialize(env);
     jni::IOutStream::_initialize(env);
     jni::ISeekableStream::_initialize(env);
+    jni::NativeFileInStream::_initialize(env);
+    jni::NativeFileOutStream::_initialize(env);
     jni::IOutCreateCallback::_initialize(env);
     jni::OutItemFactory::_initialize(env);
     jni::OutItem::_initialize(env);

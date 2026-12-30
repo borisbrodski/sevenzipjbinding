@@ -3,6 +3,7 @@
 #include "JNITools.h"
 #include "CPPToJavaArchiveExtractCallback.h"
 #include "CPPToJavaSequentialOutStream.h"
+#include "../NativeFileStreamSupport.h"
 
 /*
  void CPPToJavaArchiveExtractCallback::Init(JNIEnv * initEnv)
@@ -96,9 +97,17 @@ STDMETHODIMP CPPToJavaArchiveExtractCallback::GetStream(UInt32 index,
         return S_OK;
     }
 
-    CMyComPtr<ISequentialOutStream> outStreamComPtr = new CPPToJavaSequentialOutStream(
-            _jbindingSession, jniEnvInstance, result);
-    jniEnvInstance->DeleteLocalRef(result);
+    CMyComPtr<ISequentialOutStream> outStreamComPtr;
+    if (openNativeFileOutStreamIfApplicable(jniEnvInstance, result, outStreamComPtr)) {
+        // A NativeFileOutStream (#109): extract this item straight to the file natively
+        jniEnvInstance->DeleteLocalRef(result);
+        if (!outStreamComPtr) {
+            return S_FALSE; // the file couldn't be created; error already reported
+        }
+    } else {
+        outStreamComPtr = new CPPToJavaSequentialOutStream(_jbindingSession, jniEnvInstance, result);
+        jniEnvInstance->DeleteLocalRef(result);
+    }
     *outStream = outStreamComPtr.Detach();
 
     return S_OK;

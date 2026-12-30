@@ -135,6 +135,23 @@ JT_BEGIN_INTERFACE(SEVEN_ZIP_PACKAGE, IOutStream)
 JT_END_INTERFACE
 
 
+// net.sf.sevenzipjbinding.impl.NativeFileInStream: a marker whose file is opened and read by a native
+// 7-Zip CInFileStream instead of being wrapped as a Java stream (issue #109). The binding detects it where
+// it would otherwise build a CPPToJavaInStream and asks for the path through getPath().
+JT_BEGIN_INTERFACE(SEVEN_ZIP_PACKAGE_IMPL, NativeFileInStream)
+	// public String getPath()
+	JT_INTERFACE_METHOD(String, getPath, _)
+JT_END_INTERFACE
+
+
+// net.sf.sevenzipjbinding.impl.NativeFileOutStream: the output counterpart, written by a native
+// 7-Zip COutFileStream (created/truncated). See NativeFileInStream above.
+JT_BEGIN_INTERFACE(SEVEN_ZIP_PACKAGE_IMPL, NativeFileOutStream)
+	// public String getPath()
+	JT_INTERFACE_METHOD(String, getPath, _)
+JT_END_INTERFACE
+
+
 JT_BEGIN_INTERFACE(SEVEN_ZIP_PACKAGE, ISeekableStream)
 	// public long seek(long offset, int seekOrigin) throws SevenZipException;
 	JT_INTERFACE_METHOD(Long, seek, JT_LONG(offset, JT_INT(seekOrigin, _)))

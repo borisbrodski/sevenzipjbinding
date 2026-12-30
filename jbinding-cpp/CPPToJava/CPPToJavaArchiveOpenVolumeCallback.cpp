@@ -3,6 +3,7 @@
 #include "JNITools.h"
 #include "CPPToJavaArchiveOpenVolumeCallback.h"
 #include "CPPToJavaInStream.h"
+#include "../NativeFileStreamSupport.h"
 #include "UnicodeHelper.h"
 
 STDMETHODIMP CPPToJavaArchiveOpenVolumeCallback::GetProperty(PROPID propID, PROPVARIANT *value) noexcept {
@@ -62,12 +63,18 @@ STDMETHODIMP CPPToJavaArchiveOpenVolumeCallback::GetStream(const wchar_t *name,
 
     if (inStream) {
         if (inStreamImpl) {
-            CPPToJavaInStream * newInStream = new CPPToJavaInStream(_jbindingSession, jniEnvInstance,
-                    inStreamImpl);
-
-            CMyComPtr<IInStream> inStreamComPtr = newInStream;
+            CMyComPtr<IInStream> inStreamComPtr;
+            if (openNativeFileInStreamIfApplicable(jniEnvInstance, inStreamImpl, inStreamComPtr)) {
+                // A NativeFileInStream (#109): read this volume from the file natively
+                jniEnvInstance->DeleteLocalRef(inStreamImpl);
+                if (!inStreamComPtr) {
+                    return S_FALSE; // the file couldn't be opened; error already reported
+                }
+            } else {
+                inStreamComPtr = new CPPToJavaInStream(_jbindingSession, jniEnvInstance, inStreamImpl);
+                jniEnvInstance->DeleteLocalRef(inStreamImpl);
+            }
             *inStream = inStreamComPtr.Detach();
-            jniEnvInstance->DeleteLocalRef(inStreamImpl);
         } else {
             // Volume not found. Handlers probe for the next volume (e.g. the split handler asks for
             // "x.7z.005" after the last one) and expect S_FALSE, as returned by 7-Zip's own clients.
