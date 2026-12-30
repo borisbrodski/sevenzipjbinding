@@ -7,8 +7,8 @@ import { MASTERCLASS_SECTIONS } from '../../lib/masterclass';
 // The featured example is the REAL, tested ExtractToFolder snippet (verified by ExtractToFolderTest),
 // extracted at build time exactly like the /snippets page. Its output is byte-identical to the other
 // extract snippets (same simple.zip fixture), so we reuse the shared ExtractItems output fragment.
-const extractToFolderCode = await highlightJava(loadSnippet('ExtractToFolder'));
-const extractToFolderOut = loadOutput('ExtractItems');
+const extractToFolderCode = await highlightJava(loadSnippet('ExtractToFolderNative'));
+const extractToFolderOut = loadOutput('ExtractToFolderNative');
 const extractNestedCode = await highlightJava(loadSnippet('ExtractNestedArchive'));
 const extractNestedOut = loadOutput('ExtractNestedArchive');
 ---
@@ -250,14 +250,18 @@ inArchive.extract(all, false, callback); // engine streams the block once`}</cod
         This puts all of the above together: a <b>plan</b> phase validates every entry (traversal,
         links, nameless entries, OS-specific names, existing files) and creates the directories, one
         <b>extract()</b> call streams every approved file, and a <b>report</b> with a trustworthy exit
-        code closes the run. It is a real program from the test suite — the output shown below is
-        verified on every release, and its safety rules are pinned down by a dedicated test class.
+        code closes the run. Because the destination is a file path, each output file is handed to the
+        native engine as a <a href="/javadoc/net/sf/sevenzipjbinding/impl/NativeFileOutStream.html"><code>NativeFileOutStream</code></a>:
+        the engine writes it in C++ with no JNI call and no <code>byte[]</code> per chunk. It is a real
+        program from the test suite — the output below is verified on every release. If you instead need
+        the bytes in your own code, the <a href="/snippets/#extract-to-folder">Java-callback variant</a>
+        on the snippets page keeps exactly the same structure with an <code>ISequentialOutStream</code>.
       </p>
       <div class="codebox">
         <div class="codebox-head">
-          <span>ExtractToFolder.java</span>
+          <span>ExtractToFolderNative.java</span>
           <span class="head-right">
-            <span class="badge"><span class="dot"></span> verified by ExtractToFolderTest</span>
+            <span class="badge"><span class="dot"></span> verified by ExtractToFolderNativeTest</span>
             <button class="copy-btn" data-copy>Copy</button>
           </span>
         </div>

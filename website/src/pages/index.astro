@@ -103,6 +103,11 @@ const mavenDep = `<dependency>
           <code>ArchiveItemInputStream</code> — no extraction callback, no staging the whole entry in
           memory or on disk. Hand it to anything that reads a stream: a parser, a digest, a servlet
           response. The engine extracts lazily as you read.</p></div>
+        <div class="card"><h3><span class="ico">🗄️</span>Read &amp; write files natively <span class="new-tag">new</span></h3>
+          <p>Point the engine straight at a path with <code>NativeFileInStream</code> /
+          <code>NativeFileOutStream</code>: extraction and compression that touch the filesystem run
+          entirely in C++ — no JNI call and no <code>byte[]</code> per chunk, so heap use stays flat
+          whatever the archive size.</p></div>
         <div class="card"><h3><span class="ico">🗜️</span>Create &amp; update archives</h3>
           <p>Write 7z, ZIP, TAR, GZip, BZip2 and XZ. Update existing archives in place —
           add, replace and remove items without repacking everything. Tune 7z: level, solid
@@ -283,8 +288,9 @@ const mavenDep = `<dependency>
           <h3 style="font-size:1.3rem; margin:0 0 6px">26.06-2.5 <span class="rel-date">· December 2026</span></h3>
           <p style="margin:0">Read any archive item as a <code>java.io.InputStream</code>
             (<code>ArchiveItemInputStream</code>) · set any 7-Zip codec property by name
-            (<code>setProperty</code>, like the <code>-m</code> switch) · a new <b>Android AAR</b>
-            (API&nbsp;21+, four ABIs, 16&nbsp;KB-page aligned) · opt-in buffer reuse now on the read side too
+            (<code>setProperty</code>, like the <code>-m</code> switch) · read and write files directly in
+            the native engine (<code>NativeFileInStream</code> / <code>NativeFileOutStream</code>) · a new
+            <b>Android AAR</b> (API&nbsp;21+, four ABIs, 16&nbsp;KB-page aligned) · opt-in buffer reuse now on the read side too
             · a second concurrent <code>open</code> of the same archive stream waits instead of racing
             · <a href="https://github.com/borisbrodski/sevenzipjbinding/blob/master/ReleaseNotes.txt">known issues</a></p>
         </div>
